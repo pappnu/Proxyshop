@@ -21,7 +21,11 @@ from photoshop.api.enumerations import (
 from src import APP
 from src.helpers.colors import fill_layer_primary, rgb_black
 from src.helpers.layers import edit_smart_layer, select_layers, smart_layer
-from src.helpers.selection import select_layer_pixels
+from src.helpers.selection import (
+    SelectionModification,
+    modify_selection,
+    select_layer_pixels,
+)
 from src.utils.adobe import PS_EXCEPTIONS
 
 _logger = getLogger(__name__)
@@ -120,11 +124,17 @@ def content_aware_fill_edges(
     try:
         # Adjust selection, then invert
         if contract:
-            selection.contract(contract)
+            modify_selection(
+                SelectionModification.CONTRACT, contract, apply_at_bounds=False
+            )
         if smooth:
-            selection.smooth(smooth)
+            modify_selection(
+                SelectionModification.SMOOTH, smooth, apply_at_bounds=False
+            )
         if feather:
-            selection.feather(feather)
+            modify_selection(
+                SelectionModification.FEATHER, feather, apply_at_bounds=False
+            )
         selection.invert()
         content_aware_fill()
     except PS_EXCEPTIONS as exc:
@@ -191,11 +201,17 @@ def generative_fill_edges(
     try:
         # Adjust selection, then invert
         if contract:
-            selection.contract(contract)
+            modify_selection(
+                SelectionModification.CONTRACT, contract, apply_at_bounds=False
+            )
         if smooth:
-            selection.smooth(smooth)
+            modify_selection(
+                SelectionModification.SMOOTH, smooth, apply_at_bounds=False
+            )
         if feather:
-            selection.feather(feather)
+            modify_selection(
+                SelectionModification.FEATHER, feather, apply_at_bounds=False
+            )
         selection.invert()
         try:
             generative_fill()
@@ -273,11 +289,17 @@ def remove_content_fill_edges(
     try:
         # Adjust selection, then invert
         if contract:
-            selection.contract(contract)
+            modify_selection(
+                SelectionModification.CONTRACT, contract, apply_at_bounds=False
+            )
         if smooth:
-            selection.smooth(smooth)
+            modify_selection(
+                SelectionModification.SMOOTH, smooth, apply_at_bounds=False
+            )
         if feather:
-            selection.feather(feather)
+            modify_selection(
+                SelectionModification.FEATHER, feather, apply_at_bounds=False
+            )
         selection.invert()
 
         remove_content_fill()

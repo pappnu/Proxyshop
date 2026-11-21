@@ -3,6 +3,7 @@
 """
 
 from contextlib import suppress
+from enum import StrEnum
 
 from photoshop.api import ActionDescriptor, ActionReference
 from photoshop.api._artlayer import ArtLayer
@@ -173,3 +174,43 @@ def check_selection_bounds(
         if selection.bounds != (0, 0, 0, 0):
             return selection.bounds
     return
+
+
+# region Modify
+
+
+class SelectionModification(StrEnum):
+    CONTRACT = "contract"
+    EXPAND = "expand"
+    FEATHER = "feather"
+    SMOOTH = "smooth"
+
+
+def modify_selection(
+    command: SelectionModification,
+    amount: int,
+    apply_at_bounds: bool = True,
+):
+    app = APP.instance
+    desc = ActionDescriptor()
+
+    # 'contract' and 'expand' use 'by'; 'feather' and 'smooth' use 'radius'
+    amount_key = (
+        "by"
+        if command in (SelectionModification.CONTRACT, SelectionModification.EXPAND)
+        else "radius"
+    )
+
+    desc.putUnitDouble(
+        app.stringIDToTypeID(amount_key), app.charIDToTypeID("#Pxl"), amount
+    )
+
+    # Set the "Apply effect at canvas bounds" flag
+    desc.putBoolean(
+        app.stringIDToTypeID("selectionModifyEffectAtCanvasBounds"), apply_at_bounds
+    )
+
+    app.executeAction(app.stringIDToTypeID(command), desc, DialogModes.DisplayNoDialogs)
+
+
+# endregion Modify
