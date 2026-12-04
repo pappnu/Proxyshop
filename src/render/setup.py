@@ -9,8 +9,8 @@ from src._config import AppConfig, ConfigHandler
 from src._loader import RenderableTemplate, TemplateLibrary, get_template_class
 from src.cards import CardDetails
 from src.enums.mtg import LayoutCategory
-from src.layouts import NormalLayout, assign_layout, join_dual_card_layouts
-from src.templates._core import BaseTemplate
+from src.layouts import BaseLayout, NormalLayout, assign_layout, join_dual_card_layouts
+from src.templates._core import CoreTemplate
 from src.utils.asynchronic import async_to_sync, try_threadsafe_set_result
 from src.utils.event import SubscribableEvent
 from src.utils.scryfall import ScryfallCard
@@ -31,8 +31,8 @@ class PausedEventArgs(TypedDict):
 class RenderOperation:
     def __init__(
         self,
-        template_class: type[BaseTemplate],
-        layout: NormalLayout,
+        template_class: type[CoreTemplate],
+        layout: BaseLayout,
         config: ConfigHandler,
         file_dialog: FileDialogModel,
         message_dialog: MessageDialogContentModel,
@@ -43,7 +43,7 @@ class RenderOperation:
         self.template_class = template_class
         self.layout = layout
         self.config = config
-        self.template_instance: BaseTemplate | None = None
+        self.template_instance: CoreTemplate | None = None
         self.before_render_callback: (
             Callable[[RenderOperation, AppConfig], None] | None
         ) = None
@@ -144,7 +144,7 @@ def prepare_render_operations(
 
     layouts: list[NormalLayout] = []
     layout_template_class_mapping: dict[
-        NormalLayout, tuple[str, type[BaseTemplate], RenderableTemplate]
+        NormalLayout, tuple[str, type[CoreTemplate], RenderableTemplate]
     ] = {}
 
     for asset in assets:
@@ -229,11 +229,11 @@ def prepare_render_operations(
             )
             continue
 
-        if not issubclass(template_class, BaseTemplate):
+        if not issubclass(template_class, CoreTemplate):
             _logger.error(
                 f"Class <i>{class_name}</i> of template <i>{
                     template_to_use.name
-                }</i> is not a subclass of BaseTemplate."
+                }</i> is not a subclass of CoreTemplate."
             )
             continue
 

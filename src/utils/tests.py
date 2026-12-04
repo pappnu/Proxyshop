@@ -6,6 +6,7 @@ from src.enums.mtg import LayoutType
 from src.enums.settings import FillMode
 from src.layouts import SplitLayout
 from src.render.setup import RenderOperation
+from src.templates._core import BaseTemplate
 from src.utils.data_structures import parse_model
 
 TestCards = RootModel[dict[LayoutType, dict[str, str]]]
@@ -29,7 +30,9 @@ def prepare_test_render(render_operation: RenderOperation, config: AppConfig):
         path.mkdir(mode=777, parents=True, exist_ok=True)
         template.output_directory = path
         art_image_override = (
-            PATH.SRC_IMG_TEST_FULL_ART if template.is_fullart else PATH.SRC_IMG_TEST
+            PATH.SRC_IMG_TEST_FULL_ART
+            if isinstance(template, BaseTemplate) and template.is_fullart
+            else PATH.SRC_IMG_TEST
         )
         template.layout.art_file = art_image_override
         if isinstance(template.layout, SplitLayout):

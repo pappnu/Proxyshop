@@ -58,7 +58,7 @@ class RenderOperationsModel(PydanticQListModel[RenderOperationDetails]):
             card_name=render_operation.layout.name,
             card_artist=render_operation.layout.artist,
             card_set=render_operation.layout.set,
-            card_collector_number=render_operation.layout.collector_number_raw or "",
+            card_collector_number=render_operation.layout.collector_number_raw,
             layout_name=render_operation.layout.category,
             class_name=render_operation.template_class.__name__,
         )
