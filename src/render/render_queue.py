@@ -114,13 +114,15 @@ class RenderQueue:
                                 try:
                                     # As an optimization the document isn't closed if
                                     # the next render also uses the same document
-                                    if (
-                                        render_operation.template_instance
-                                        and result
-                                        and (
-                                            len(self._queue) == 0
-                                            or self._queue[0].layout.template_file
-                                            != render_operation.layout.template_file
+                                    if render_operation.template_instance and (
+                                        not render_operation.template_instance.is_document_reusable
+                                        or (
+                                            result
+                                            and (
+                                                len(self._queue) == 0
+                                                or self._queue[0].layout.template_file
+                                                != render_operation.layout.template_file
+                                            )
                                         )
                                     ):
                                         render_operation.template_instance.docref.close()
