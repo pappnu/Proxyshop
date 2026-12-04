@@ -7,13 +7,13 @@ from src.utils.data_structures import parse_model
 from tests.testing_utils import TestDataPaths
 
 
-class TestCaseTextItalic(TypedDict):
+class TextItalicTestCaseData(TypedDict):
     result: list[str]
     scenario: str
     text: str
 
 
-ItalicTestCasesModel = RootModel[dict[str, TestCaseTextItalic]]
+ItalicTestCasesModel = RootModel[dict[str, TextItalicTestCaseData]]
 
 
 class TestText:

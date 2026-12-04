@@ -6,8 +6,8 @@ from .base import uxp
 
 
 class PointConf(TypedDict):
-    x: float | int
-    y: float | int
+    x: float
+    y: float
 
 
 class PathPointConf(PointConf):

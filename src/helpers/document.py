@@ -3,6 +3,7 @@
 """
 
 from collections.abc import Callable
+from os import PathLike
 from pathlib import Path
 from typing import Any
 
@@ -77,7 +78,7 @@ def get_layer_tree(group: Document | LayerSet | None = None) -> ArtLayerTree:
 
 def import_art(
     layer: ArtLayer,
-    path: str | Path,
+    path: str | PathLike[str],
     name: str = "Layer 1",
     docref: Document | None = None,
 ) -> ArtLayer:
@@ -190,7 +191,7 @@ def paste_file(
 
 
 def import_art_into_new_layer(
-    path: str | Path, name: str = "New Layer", docref: Document | None = None
+    path: str | PathLike[str], name: str = "New Layer", docref: Document | None = None
 ) -> ArtLayer:
     """Creates a new layer and imports a given art into that layer.
 
