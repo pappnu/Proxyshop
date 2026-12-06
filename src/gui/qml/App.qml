@@ -168,6 +168,16 @@ ApplicationWindow {
                 }
             }
             Action {
+                text: "Create image filling document"
+                onTriggered: {
+                    if (fillingDocumentLoader.active) {
+                        fillingDocumentLoader.item?.show();
+                    } else {
+                        fillingDocumentLoader.active = true;
+                    }
+                }
+            }
+            Action {
                 text: "Preview system palette"
                 onTriggered: {
                     if (systemPaletteViewerLoader.active) {
@@ -605,6 +615,22 @@ ApplicationWindow {
             setSource("tools/ImageTransformWindow.qml", {
                 systemPalette: appSystemPalette,
                 transformModel: imageTransformModel
+            });
+        }
+    }
+
+    Loader {
+        id: fillingDocumentLoader
+
+        active: false
+        asynchronous: true
+        onLoaded: item.show()
+
+        Component.onCompleted: {
+            setSource("tools/FillingDocumentWindow.qml", {
+                systemPalette: appSystemPalette,
+                fillingModel: fillingModel,
+                pathModel: filePathModel
             });
         }
     }

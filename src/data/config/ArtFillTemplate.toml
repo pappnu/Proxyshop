@@ -1,0 +1,8 @@
+["ART.FILL"]
+title = "Art Fill Options"
+
+["ART.FILL"."Reference.Layer"]
+title = "Reference Layer"
+desc = """Name of the layer in the selected template PSD used to frame the artwork."""
+type = "string"
+default = "Art Frame"

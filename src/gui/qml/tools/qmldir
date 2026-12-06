@@ -1,3 +1,4 @@
 module qml.tools
+FillingDocumentWindow FillingDocumentWindow.qml
 ImageTransformWindow ImageTransformWindow.qml
 SystemPaletteViewer SystemPaletteViewer.qml

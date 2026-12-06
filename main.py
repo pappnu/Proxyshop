@@ -8,6 +8,7 @@ from PySide6.QtGui import QIcon
 
 from src import APP, CFG, CON, ENV
 from src._loader import PluginLibrary, get_template_file_versions
+from src._state import PATH
 from src.startup import run_startup_checks
 
 
@@ -25,6 +26,7 @@ def launch_gui(
     from src.gui.qml.models.console_model import ConsoleModel
     from src.gui.qml.models.file_dialog_model import FileDialogModel
     from src.gui.qml.models.file_path_model import FilePathModel
+    from src.gui.qml.models.filling_model import FillingModel
     from src.gui.qml.models.image_transform_model import ImageTransformModel
     from src.gui.qml.models.message_dialog_content_model import (
         MessageDialogContentModel,
@@ -84,6 +86,14 @@ def launch_gui(
     )
     settings_model = SettingsModel(settings_tree_model)
     image_transform_model = ImageTransformModel(file_dialog_model=file_dialog_model)
+    filling_model = FillingModel(
+        file_dialog_model=file_dialog_model,
+        message_dialog_model=render_message_dialog_content_model,
+        render_queue=render_queue,
+        plugin_library=plugin_library,
+        app_config=CFG,
+        paths=PATH,
+    )
 
     root_context = engine.rootContext()
     root_context.setContextProperty("filePathModel", file_path_model)
@@ -101,6 +111,7 @@ def launch_gui(
     root_context.setContextProperty("settingsTreeModel", settings_tree_model)
     root_context.setContextProperty("settingsModel", settings_model)
     root_context.setContextProperty("imageTransformModel", image_transform_model)
+    root_context.setContextProperty("fillingModel", filling_model)
     root_context.setContextProperty(
         "github_url", f"https://github.com/{ENV.APP_UPDATES_REPO}"
     )
