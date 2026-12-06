@@ -3,15 +3,19 @@
 """
 
 from _ctypes import COMError
+from collections.abc import Sequence
 from enum import StrEnum
+from typing import overload
 
 from photoshop.api import ActionDescriptor, ActionReference
 from photoshop.api._artlayer import ArtLayer
 from photoshop.api._layerSet import LayerSet
-from photoshop.api.enumerations import DialogModes
+from photoshop.api.enumerations import DialogModes, ElementPlacement
 
 from src import APP
-from src.helpers.selection import select_canvas
+from src.helpers.layers import duplicate_layer
+from src.helpers.selection import select_canvas, select_layer_pixels
+from src.utils.uxp.shape import ShapeOperation, merge_shapes
 
 """
 * Copying Masks
@@ -341,6 +345,77 @@ def copy_to_mask(
         # The operation likely succeeded, but an error was thrown anyways
         pass
     enter_rgb_channel()
+
+
+@overload
+def create_mask_from_shapes(
+    layers: Sequence[ArtLayer],
+    target: None = None,
+    duplicate_layers: bool = True,
+) -> ArtLayer: ...
+
+
+@overload
+def create_mask_from_shapes(
+    layers: Sequence[ArtLayer],
+    target: ArtLayer,
+    duplicate_layers: bool = True,
+) -> ArtLayer: ...
+
+
+@overload
+def create_mask_from_shapes(
+    layers: Sequence[ArtLayer],
+    target: LayerSet,
+    duplicate_layers: bool = True,
+) -> LayerSet: ...
+
+
+@overload
+def create_mask_from_shapes(
+    layers: Sequence[ArtLayer],
+    target: ArtLayer | LayerSet | None = None,
+    duplicate_layers: bool = True,
+) -> ArtLayer | LayerSet: ...
+
+
+def create_mask_from_shapes(
+    layers: Sequence[ArtLayer],
+    target: ArtLayer | LayerSet | None = None,
+    duplicate_layers: bool = True,
+) -> ArtLayer | LayerSet:
+    """Combines given shapes and creates a raster mask to target layer that hides the area
+    defined by the shapes. A new layer is created if target is None."""
+    doc = APP.instance.activeDocument
+
+    target = target or doc.artLayers.add()
+
+    working_layers = (
+        [
+            duplicate_layer(
+                shape_layer,
+                relative_to=target,
+                element_placement=ElementPlacement.PlaceAfter,
+            )
+            for shape_layer in layers
+        ]
+        if duplicate_layers
+        else layers
+    )
+
+    merged_shape = (
+        merge_shapes(*working_layers, operation=ShapeOperation.Unite)
+        if len(working_layers) > 1
+        else working_layers[0]
+    )
+
+    selection = select_layer_pixels(merged_shape)
+    create_mask(target, MaskSelectionBehaviour.HIDE_SELECTION)
+
+    selection.deselect()
+    merged_shape.remove()
+
+    return target
 
 
 """

@@ -9,6 +9,7 @@ from photoshop.api.path_item import PathItem
 from src import APP
 from src.helpers.effects import copy_layer_fx
 from src.helpers.layers import select_layer
+from src.helpers.text import get_font_size
 
 from .batch_play import ActionDescriptor, batch_play
 
@@ -218,8 +219,10 @@ def create_text_layer_with_path(
 
     ref_text = reference_text.textItem
     color = kwargs.get("color", ref_text.color)
-    size = kwargs.get("size", ref_text.size)
-    leading = kwargs.get("leading", ref_text.leading)
+    size = kwargs.get("size", get_font_size(reference_text, raw_size=ref_text.size))
+    leading = kwargs.get(
+        "leading", get_font_size(reference_text, raw_size=ref_text.leading)
+    )
     try:
         space_after = ref_text.spaceAfter
         space_before = ref_text.spaceBefore

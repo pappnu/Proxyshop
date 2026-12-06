@@ -14,7 +14,7 @@ import src.helpers as psd
 import src.text_layers as text_classes
 from src.enums.layers import LAYERS
 from src.helpers import scale_text_layers_to_height
-from src.helpers.text import clear_reference_vertical_multi
+from src.helpers.text_alignment import clear_reference_vertical_multi
 from src.layouts import NormalLayout, PlaneswalkerAbility, PlaneswalkerLayout
 from src.templates._core import StarterTemplate
 from src.templates._cosmetic import BorderlessMod, FullartMod

@@ -69,6 +69,11 @@ class TemplateDetails(TypedDict):
     config: ConfigHandler
 
 
+class InstalledPSDFile(TypedDict):
+    path: Path
+    plugin_name: str | None
+
+
 ManifestTemplateMap = dict[str, dict[str, list[LayoutType]]]
 """Dictionary which maps a template's displayed names to classes, and classes to template types."""
 
@@ -1202,6 +1207,30 @@ class TemplateLibrary:
     def save_template_versions(self) -> None:
         if self.initial_versions != self.versions:
             dump_model(PATH.SRC_DATA_VERSIONS, self.versions)
+
+    def get_installed_psd_files(self) -> list[InstalledPSDFile]:
+        """Return installed PSD template paths."""
+        installed_files: dict[Path, InstalledPSDFile] = {}
+        for template in self.templates:
+            path = template.path_psd
+            if template.is_installed:
+                installed_files.setdefault(
+                    path,
+                    {
+                        "path": path,
+                        "plugin_name": template.plugin.name
+                        if template.plugin
+                        else None,
+                    },
+                )
+
+        return sorted(
+            installed_files.values(),
+            key=lambda template: (
+                (name.casefold() if (name := template["plugin_name"]) else ""),
+                template["path"].name.casefold(),
+            ),
+        )
 
     def get_templates_for_layout_category(
         self, layout_category: LayoutCategory

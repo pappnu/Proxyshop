@@ -22,11 +22,6 @@ ApplicationWindow {
     visible: true
     color: systemPalette.window
 
-    component RoleData: QtObject {
-        property string type
-        property string title
-    }
-
     SortFilterProxyModel {
         id: sfSettingsModel
 
@@ -38,10 +33,15 @@ ApplicationWindow {
                 property string searchString: ""
                 property string effectiveSearchString: searchString.toLowerCase()
 
-                function filter(data: RoleData): bool {
+                function filter(title: string): bool {
                     if (!settingsFilter.searchString)
                         return true;
-                    return data.type !== "title" && data.title.toLowerCase().includes(settingsFilter.effectiveSearchString);
+                    return title.toLowerCase().includes(settingsFilter.effectiveSearchString);
+                }
+            },
+            FunctionFilter {
+                function filter(type: string): bool {
+                    return !settingsFilter.searchString || type !== "title";
                 }
             }
         ]

@@ -80,6 +80,7 @@ Gemrazer = "Creature"
 [prepare]
 "Emeritus of Truce [SOS] {13}" = "Mono Color with Instant"
 "Lluwen, Exchange Student [SOS] {199}" = "Legendary Dual Color with Sorcery"
+"Woodwork Prodigy [FRA] {165}" = "Hybrid Color Creature and Sorcery"
 
 [prototype]
 "Rust Goliath" = "Flavor text"

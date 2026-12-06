@@ -195,27 +195,74 @@ def _get_other_side_color_identity(colors: list[str], mana_cost: str) -> str:
 """
 
 
-class NormalLayout:
-    """Defines unified properties for all cards and serves as the layout for any M15 style typical card."""
-
-    def __init__(self, scryfall: ScryfallCard, file: CardDetails, config: AppConfig):
-        # Establish core properties
+class BaseLayout:
+    def __init__(self, file: CardDetails, config: AppConfig) -> None:
         self._file = file
-        self._scryfall = scryfall
         self.config = config
 
-    def __str__(self):
-        """String representation of the card layout object."""
-        return (
-            f"{self.name}"
-            f"{f' [{self.set}]' if self.set else ''}"
-            f"{f' {{{self.collector_number_raw}}}' if self.collector_number else ''}"
-        )
+    @cached_property
+    def file(self) -> CardDetails:
+        """Dictionary containing parsed art file details."""
+        return self._file
 
-    def _get_card_name(self, data: ScryfallCard | ScryfallCardFace) -> str:
-        return (
-            data.printed_name if self.is_alt_lang and data.printed_name else data.name
-        )
+    @cached_property
+    def name(self) -> str:
+        """Card name derived from art file name."""
+        return self.input_name
+
+    @cached_property
+    def nickname(self) -> str:
+        """Nickname, typically set inside template logic but can be passed in filename."""
+        return self.file["kwargs"].get("nick", "")
+
+    @cached_property
+    def display_name(self) -> str:
+        """Card name, GUI appropriate representation."""
+        return self.name
+
+    @cached_property
+    def input_name(self) -> str:
+        """Card name derived from art file name."""
+        return self.file["name"]
+
+    @cached_property
+    def artist(self) -> str:
+        """Card artist name derived from file name."""
+        return self.file["artist"]
+
+    @cached_property
+    def set(self) -> str:
+        """Card set code, uppercase enforced."""
+        return self.file["set"].upper()
+
+    @cached_property
+    def collector_number(self) -> int:
+        """Card number derived from file name."""
+        try:
+            return int(self.collector_number_raw)
+        except ValueError:
+            return 0
+
+    @cached_property
+    def collector_number_raw(self) -> str:
+        """str | None: Card number assigned within release set. Raw string representation, allows non-digits."""
+        return self.file["number"]
+
+    @cached_property
+    def creator(self) -> str:
+        """Optional creator string provided in art file name."""
+        return self.file.get("creator", "")
+
+    @cached_property
+    def art_file(self) -> Path:
+        """Path to the art image file."""
+        art_file = self.file["kwargs"].get("art", None)
+        if art_file is not None:
+            art_file = Path(art_file)
+            if art_file.is_absolute():
+                return art_file
+            return Path(self.file["file"]).parent / art_file
+        return Path(self.file["file"])
 
     @cached_property
     def type(self) -> LayoutType:
@@ -226,16 +273,11 @@ class NormalLayout:
         return layout_map_types[self.type]
 
     @cached_property
-    def is_transform(self) -> bool:
-        return False
+    def template_file(self) -> Path:
+        """Template PSD file path, replaced before render process."""
+        return PATH.TEMPLATES / "normal.psd"
 
-    @cached_property
-    def is_mdfc(self) -> bool:
-        return False
-
-    """
-    * Panorama Data
-    """
+    # region Panorama
 
     @cached_property
     def is_panorama(self) -> bool:
@@ -267,14 +309,42 @@ class NormalLayout:
             panorama_size = panorama_size + [1] * (2 - len(panorama_size))
         return (panorama_size[0], panorama_size[1])
 
+    # endregion Panorama
+
+
+class NormalLayout(BaseLayout):
+    """Defines unified properties for all cards and serves as the layout for any M15 style typical card."""
+
+    def __init__(self, scryfall: ScryfallCard, file: CardDetails, config: AppConfig):
+        # Establish core properties
+        self._file = file
+        self._scryfall = scryfall
+        self.config = config
+
+    def __str__(self):
+        """String representation of the card layout object."""
+        return (
+            f"{self.name}"
+            f"{f' [{self.set}]' if self.set else ''}"
+            f"{f' {{{self.collector_number_raw}}}' if self.collector_number else ''}"
+        )
+
+    def _get_card_name(self, data: ScryfallCard | ScryfallCardFace) -> str:
+        return (
+            data.printed_name if self.is_alt_lang and data.printed_name else data.name
+        )
+
+    @cached_property
+    def is_transform(self) -> bool:
+        return False
+
+    @cached_property
+    def is_mdfc(self) -> bool:
+        return False
+
     """
     * Core Data
     """
-
-    @cached_property
-    def file(self) -> CardDetails:
-        """Dictionary containing parsed art file details."""
-        return self._file
 
     @cached_property
     def scryfall(self) -> ScryfallCard:
@@ -282,29 +352,12 @@ class NormalLayout:
         return self._scryfall
 
     @cached_property
-    def template_file(self) -> Path:
-        """Template PSD file path, replaced before render process."""
-        return PATH.TEMPLATES / "normal.psd"
-
-    @cached_property
-    def art_file(self) -> Path:
-        """Path: Art image file path."""
-        art_file = self.file["kwargs"].get("art", None)
-        if art_file is not None:
-            art_file = Path(art_file)
-            if art_file.is_absolute():
-                return art_file
-            else:
-                file = Path(self.file["file"])
-                return file.parent / art_file
-        else:
-            return Path(self.file["file"])
-
-    @cached_property
     def scryfall_scan(self) -> str:
         """Scryfall large image scan, if available."""
         if self.card.image_uris:
-            return str(self.card.image_uris.large)
+            return str(self.card.image_uris.png or self.card.image_uris.large)
+        if self.scryfall.image_uris:
+            return str(self.scryfall.image_uris.png or self.scryfall.image_uris.large)
         return ""
 
     """
@@ -406,19 +459,10 @@ class NormalLayout:
     @cached_property
     def nickname(self) -> str:
         """Nickname, typically set inside template logic but can be passed in filename."""
-        if isinstance(self.card, ScryfallCard):
-            return self.file["kwargs"].get("nick") or self.card.flavor_name or ""
-        return ""
-
-    @cached_property
-    def display_name(self) -> str:
-        """Card name, GUI appropriate representation."""
-        return self.name
-
-    @cached_property
-    def input_name(self) -> str:
-        """Card name, version provided in art file name."""
-        return self.file["name"]
+        nick = super().nickname
+        if not nick and isinstance(self.card, ScryfallCard):
+            return self.card.flavor_name or ""
+        return nick
 
     @cached_property
     def mana_cost(self) -> str:
@@ -589,8 +633,8 @@ class NormalLayout:
     @cached_property
     def artist(self) -> str:
         """Card artist name, prioritizes user provided artist name. Controls for duplicate last names."""
-        if self.file.get("artist"):
-            return self.file["artist"]
+        if artist := super().artist:
+            return artist
 
         artist = self.card.artist
         count: set[str] = set()
@@ -610,10 +654,10 @@ class NormalLayout:
             return int(
                 "".join(char for char in self.collector_number_raw if char.isdigit())
             )
-        return 0
+        return super().collector_number
 
     @cached_property
-    def collector_number_raw(self) -> str | None:
+    def collector_number_raw(self) -> str:
         """str | None: Card number assigned within release set. Raw string representation, allows non-digits."""
         return self.scryfall.collector_number
 
@@ -641,11 +685,6 @@ class NormalLayout:
         if self.collector_number_raw:
             return f"{self.rarity_letter} {str(self.collector_number).zfill(4)}"
         return ""
-
-    @cached_property
-    def creator(self) -> str:
-        """str: Optional creator string provided by user in art file name."""
-        return self.file.get("creator", "")
 
     """
     * Symbols

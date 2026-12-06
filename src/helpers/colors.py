@@ -176,58 +176,6 @@ def get_text_layer_color(layer: ArtLayer) -> SolidColor:
     return rgb_black()
 
 
-def get_pinline_gradient(
-    colors: str,
-    color_map: Mapping[str, ColorObject] | None = None,
-    location_map: dict[int, list[int | float]] | None = None,
-) -> ColorObject | list[GradientConfig]:
-    """Return a gradient color list notation for some given pinline colors.
-
-    Args:
-        colors: Pinline colors to produce a gradient.
-        color_map: Color map to color the pinlines.
-        location_map: Location map to position gradients.
-
-    Returns:
-        Gradient color list notation.
-    """
-    # Establish the color_map
-    if not color_map:
-        color_map = pinlines_color_map
-
-    # Establish the location map
-    if not location_map:
-        location_map = CON.gradient_locations
-
-    # Return our colors
-    if not colors:
-        return color_map.get(LAYERS.ARTIFACT, (0, 0, 0))
-
-    if colors in color_map:
-        return color_map[colors]
-
-    if (len_colors := len(colors)) > 1:
-        color_confs: list[GradientConfig] = []
-        for i in range(len_colors - 1):
-            color_confs.append(
-                {
-                    "color": color_map.get(colors[i], (0, 0, 0)),
-                    "location": location_map[len_colors][2 * i] * 4096,
-                    "midpoint": 50,
-                }
-            )
-            color_confs.append(
-                {
-                    "color": color_map.get(colors[i + 1], (0, 0, 0)),
-                    "location": location_map[len_colors][2 * i + 1] * 4096,
-                    "midpoint": 50,
-                }
-            )
-        return color_confs
-
-    return (0, 0, 0)
-
-
 """
 * Applying Color Objects
 """
@@ -332,6 +280,61 @@ def apply_color(
     raise ValueError(f"Received unsupported color object: {color}")
 
 
+# region Gradients
+
+
+def get_pinline_gradient(
+    colors: str,
+    color_map: Mapping[str, ColorObject] | None = None,
+    location_map: dict[int, list[int | float]] | None = None,
+) -> ColorObject | list[GradientConfig]:
+    """Return a gradient color list notation for some given pinline colors.
+
+    Args:
+        colors: Pinline colors to produce a gradient.
+        color_map: Color map to color the pinlines.
+        location_map: Location map to position gradients.
+
+    Returns:
+        Gradient color list notation.
+    """
+    # Establish the color_map
+    if not color_map:
+        color_map = pinlines_color_map
+
+    # Establish the location map
+    if not location_map:
+        location_map = CON.gradient_locations
+
+    # Return our colors
+    if not colors:
+        return color_map.get(LAYERS.ARTIFACT, (0, 0, 0))
+
+    if colors in color_map:
+        return color_map[colors]
+
+    if (len_colors := len(colors)) > 1:
+        color_confs: list[GradientConfig] = []
+        for i in range(len_colors - 1):
+            color_confs.append(
+                {
+                    "color": color_map.get(colors[i], (0, 0, 0)),
+                    "location": location_map[len_colors][2 * i] * 4096,
+                    "midpoint": 50,
+                }
+            )
+            color_confs.append(
+                {
+                    "color": color_map.get(colors[i + 1], (0, 0, 0)),
+                    "location": location_map[len_colors][2 * i + 1] * 4096,
+                    "midpoint": 50,
+                }
+            )
+        return color_confs
+
+    return (0, 0, 0)
+
+
 def add_color_to_gradient(
     action_list: ActionList, color: ColorObject, location: int, midpoint: int
 ) -> None:
@@ -366,3 +369,6 @@ def fill_layer_primary():
     APP.instance.executeAction(
         APP.instance.sID("fill"), desc1, DialogModes.DisplayNoDialogs
     )
+
+
+# endregion Gradients

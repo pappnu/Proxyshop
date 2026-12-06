@@ -3,14 +3,15 @@
 """
 
 from collections.abc import Sequence
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import Literal
 
+from photoshop.api import ActionDescriptor
 from photoshop.api._artlayer import ArtLayer
 from photoshop.api._document import Document
 from photoshop.api._layerSet import LayerSet
 from photoshop.api._selection import Selection
-from photoshop.api.enumerations import AnchorPosition
+from photoshop.api.enumerations import AnchorPosition, DialogModes
 
 from src import APP
 from src.enums.adobe import Dimensions
@@ -22,6 +23,7 @@ from src.helpers.bounds import (
     get_layer_height,
     get_layer_width,
 )
+from src.helpers.layers import get_layer_document, select_layer
 from src.helpers.selection import (
     check_selection_bounds,
     select_layer_pixels,
@@ -33,13 +35,24 @@ from src.utils.adobe import ReferenceLayer
 positions_horizontal = [Dimensions.Left, Dimensions.Right, Dimensions.CenterX]
 positions_vertical = [Dimensions.Top, Dimensions.Bottom, Dimensions.CenterY]
 
-"""
-* Alignment Funcs
-"""
-
 DimensionNames = Literal[
     "width", "height", "center_x", "center_y", "left", "right", "top", "bottom"
 ]
+
+
+def reset_transforms(layer: ArtLayer) -> None:
+    """Reset the transform values of the given layer."""
+    select_layer(layer)
+    APP.instance.executeAction(
+        APP.instance.sID("placedLayerResetTransforms"),
+        ActionDescriptor(),
+        DialogModes.DisplayNoDialogs,
+    )
+
+
+"""
+* Alignment Funcs
+"""
 
 
 def align(
@@ -472,3 +485,55 @@ def clear_reference_vertical(
         layer.translate(0, delta)
         return delta
     return 0
+
+
+# region Mirroring
+
+
+class ActionDirection(StrEnum):
+    HORIZONTAL = "horizontal"
+    VERTICAL = "vertical"
+
+
+def flip_layer(
+    layer: ArtLayer | LayerSet, direction: ActionDirection, make_visible: bool = False
+) -> None:
+    """Flips the given layer or layer set in the specified direction."""
+
+    select_layer(layer, make_visible=make_visible)
+
+    desc = ActionDescriptor()
+    desc.putEnumerated(
+        APP.instance.sID("axis"),
+        APP.instance.sID("orientation"),
+        APP.instance.sID(direction),
+    )
+    APP.instance.executeAction(
+        APP.instance.sID("flip"), desc, DialogModes.DisplayNoDialogs
+    )
+
+
+def mirror_layer(
+    layer: ArtLayer | LayerSet,
+    direction: ActionDirection = ActionDirection.HORIZONTAL,
+    anchor: tuple[float, float] | None = None,
+    make_visible: bool = False,
+) -> None:
+    """Mirrors the given layer or layer set in the specified direction relative to anchor."""
+    starting_dimensions = get_layer_dimensions(layer)
+
+    flip_layer(layer, direction, make_visible=make_visible)
+
+    doc = get_layer_document(layer)
+    anchor = anchor or (doc.width / 2, doc.height / 2)
+    dimensions = get_layer_dimensions(layer)
+
+    if direction == ActionDirection.HORIZONTAL:
+        target_right = 2 * anchor[0] - starting_dimensions["left"]
+        layer.translate(target_right - dimensions["right"], 0)
+    else:
+        target_bottom = 2 * anchor[1] - starting_dimensions["top"]
+        layer.translate(0, target_bottom - dimensions["bottom"])
+
+
+# endregion Mirroring

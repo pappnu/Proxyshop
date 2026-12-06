@@ -3,6 +3,7 @@
 """
 
 from contextlib import suppress
+from logging import getLogger
 from typing import TypedDict
 
 from photoshop.api._artlayer import ArtLayer
@@ -14,6 +15,8 @@ from src.helpers.descriptors import get_layer_action_descriptor
 from src.helpers.document import undo_action
 from src.helpers.layers import duplicate_group
 from src.utils.adobe import LayerBounds
+
+_logger = getLogger(__name__)
 
 """
 * Types
@@ -144,11 +147,22 @@ def get_card_dimensions(document: Document) -> LayerDimensions:
     Returns:
         Dict containing height, width, and positioning locations.
     """
-    bleed = int(document.resolution / 8)
-    doc_width: float = int(document.width)
-    doc_height: float = int(document.height)
+    bleed_ref = 144
+    width_ref = 3264
+    height_ref = 4440
+    doc_width = document.width
+    doc_height = document.height
+    is_horizontal = doc_width > doc_height
+    bleed_width_proportion = bleed_ref / (height_ref if is_horizontal else width_ref)
+    bleed_height_proportion = bleed_ref / (width_ref if is_horizontal else height_ref)
+    bleed_width = bleed_width_proportion * doc_width
+    bleed_height = bleed_height_proportion * doc_height
+    if int(bleed_width) != int(bleed_height):
+        _logger.warning(
+            f"Document's calculated bleed isn't equal horizontally and vertically. The document might not have correct proportions. Calculated bleed width {bleed_width} and height {bleed_height}."
+        )
     return get_dimensions_from_bounds(
-        (bleed, bleed, doc_width - bleed, doc_height - bleed)
+        (bleed_width, bleed_height, doc_width - bleed_width, doc_height - bleed_height)
     )
 
 

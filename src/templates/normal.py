@@ -1290,46 +1290,6 @@ class BorderlessVectorTemplate(
 ):
     """Borderless template first used in the Womens Day Secret Lair, redone with vector shapes."""
 
-    # Color Maps
-    @cached_property
-    def light_color_map(self) -> dict[str, ColorObject]:
-        return {
-            "W": "#faf8f2",
-            "U": "#d2edfa",
-            "B": "#c9c2be",
-            "R": "#f8c7b0",
-            "G": "#dbfadc",
-            "Gold": "#f5e5a4",
-            "Land": "#f0ddce",
-            "Hybrid": "f#0ddce",
-            "Artifact": "#cde0e9",
-            "Colorless": "#e2d8d4",
-            "Vehicle": "#4c3314",
-        }
-
-    @cached_property
-    def crown_color_map(self) -> dict[str, ColorObject]:
-        return {
-            "W": "#f8f4f0",
-            "U": "#006dae",
-            "B": "#393431",
-            "R": "#de3c23",
-            "G": "#006d42",
-            "Gold": "#efd16b",
-            "Land": "#a59684",
-            "Artifact": "#b5c5cd",
-            "Colorless": "#d6d6dc",
-        }
-
-    @cached_property
-    def gradient_location_map(self) -> dict[int, list[float]]:
-        return {
-            2: [0.40, 0.60],
-            3: [0.29, 0.40, 0.60, 0.71],
-            4: [0.20, 0.30, 0.45, 0.55, 0.70, 0.80],
-            5: [0.20, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.80],
-        }
-
     # Static Properties
     @cached_property
     def mask_layers(self) -> list[ArtLayer]:
@@ -1638,6 +1598,45 @@ class BorderlessVectorTemplate(
             "Vehicle": "#4c3314",
         }
 
+    @cached_property
+    def light_color_map(self) -> dict[str, ColorObject]:
+        return {
+            "W": "#faf8f2",
+            "U": "#d2edfa",
+            "B": "#c9c2be",
+            "R": "#f8c7b0",
+            "G": "#dbfadc",
+            "Gold": "#f5e5a4",
+            "Land": "#f0ddce",
+            "Hybrid": "f#0ddce",
+            "Artifact": "#cde0e9",
+            "Colorless": "#e2d8d4",
+            "Vehicle": "#4c3314",
+        }
+
+    @cached_property
+    def crown_color_map(self) -> dict[str, ColorObject]:
+        return {
+            "W": "#f8f4f0",
+            "U": "#006dae",
+            "B": "#393431",
+            "R": "#de3c23",
+            "G": "#006d42",
+            "Gold": "#efd16b",
+            "Land": "#a59684",
+            "Artifact": "#b5c5cd",
+            "Colorless": "#d6d6dc",
+        }
+
+    @cached_property
+    def gradient_location_map(self) -> dict[int, list[float]]:
+        return {
+            2: [0.40, 0.60],
+            3: [0.29, 0.40, 0.60, 0.71],
+            4: [0.20, 0.30, 0.45, 0.55, 0.70, 0.80],
+            5: [0.20, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.80],
+        }
+
     """
     * Colors
     """
@@ -1811,6 +1810,10 @@ class BorderlessVectorTemplate(
             return
         return super().textbox_group
 
+    @cached_property
+    def pinlines_shape_group(self) -> LayerSet | None:
+        return psd.getLayerSet(LAYERS.SHAPE, self.pinlines_group)
+
     """
     * Text Layers
     """
@@ -1888,38 +1891,42 @@ class BorderlessVectorTemplate(
         return None
 
     @cached_property
-    def pinlines_shapes(self) -> list[ArtLayer | LayerSet | None]:
-        _shape_group = psd.getLayerSet(LAYERS.SHAPE, self.pinlines_group)
+    def pinlines_textbox_shape(self) -> ArtLayer | None:
+        return psd.getLayer(self.size, (self.pinlines_shape_group, LAYERS.TEXTBOX))
 
+    @cached_property
+    def pinlines_shapes(self) -> list[ArtLayer | LayerSet | None]:
         # Name and typeline always included
         layers: list[ArtLayer | LayerSet | None] = [
             psd.getLayerSet(
                 LAYERS.TRANSFORM
                 if self.is_transform
                 else (LAYERS.MDFC if self.is_mdfc else LAYERS.NORMAL),
-                [_shape_group, LAYERS.NAME],
+                (self.pinlines_shape_group, LAYERS.NAME),
             ),
             psd.getLayer(
                 LAYERS.TEXTLESS if self.is_textless else self.size,
-                [_shape_group, LAYERS.TYPE_LINE],
+                (self.pinlines_shape_group, LAYERS.TYPE_LINE),
             ),
         ]
 
         # Add nickname pinlines if required
         if self.is_nickname and not self.is_legendary:
-            layers.append(psd.getLayerSet(LAYERS.NICKNAME, _shape_group))
+            layers.append(psd.getLayerSet(LAYERS.NICKNAME, self.pinlines_shape_group))
 
         # Skip others for textless
         if self.is_textless:
             return layers
 
         # Add appropriately sized box
-        layers.append(psd.getLayer(self.size, [_shape_group, LAYERS.TEXTBOX]))
+        layers.append(self.pinlines_textbox_shape)
 
         # Add Transform Front cutout if required
         if self.is_transform and self.is_front:
             layers.append(
-                psd.getLayer(LAYERS.TRANSFORM_FRONT, [_shape_group, LAYERS.TEXTBOX])
+                psd.getLayer(
+                    LAYERS.TRANSFORM_FRONT, (self.pinlines_shape_group, LAYERS.TEXTBOX)
+                )
             )
         return layers
 

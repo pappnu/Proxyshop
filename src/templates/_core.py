@@ -11,7 +11,7 @@ from pathlib import Path
 from re import Match, sub
 from threading import Event
 from traceback import format_stack
-from typing import TYPE_CHECKING, Any, Unpack
+from typing import TYPE_CHECKING, Any, Unpack, override
 
 from photoshop.api import SolidColor
 from photoshop.api._artlayer import ArtLayer
@@ -23,6 +23,7 @@ from PIL import Image
 
 import src.helpers as psd
 from src import APP, CON
+from src._config import AppConfig
 from src._state import PATH, WatermarkFormat
 from src.cards import sanitize_card_filename, strip_reminder_text
 from src.enums.layers import LAYERS
@@ -40,7 +41,7 @@ from src.helpers.adjustments import CreateColorLayerKwargs
 from src.helpers.effects import LayerEffects
 from src.helpers.position import DimensionNames
 from src.helpers.text import get_font_size, override_text_style_ranges
-from src.layouts import NormalLayout, SplitLayout
+from src.layouts import BaseLayout, NormalLayout, SplitLayout
 from src.schema.adobe import EffectBevel, EffectColorOverlay, EffectGradientOverlay
 from src.schema.colors import (
     ColorObject,
@@ -83,7 +84,207 @@ _logger = getLogger(__name__)
 """
 
 
-class BaseTemplate:
+class CoreTemplate:
+    """A minimal template that can be queued for rendering."""
+
+    def __init__(self, layout: BaseLayout) -> None:
+        self.layout = layout
+
+    @property
+    def config(self) -> AppConfig:
+        return self.layout.config
+
+    @property
+    def app(self) -> PhotoshopHandler:
+        """PhotoshopHandler: Photoshop Application object used to communicate with Photoshop."""
+        return APP.instance
+
+    @cached_property
+    def render_operation(self) -> RenderOperation:
+        raise ValueError("Render operation not assigned")
+
+    @cached_property
+    def file_dialog(self) -> FileDialogModel | None:
+        return None
+
+    @cached_property
+    def message_dialog(self) -> MessageDialogContentModel | None:
+        return None
+
+    @cached_property
+    def event(self) -> Event:
+        """Event: Threading Event used to signal thread cancellation."""
+        return Event()
+
+    @cached_property
+    def docref(self) -> Document:
+        """This template's document open in Photoshop."""
+        if doc := psd.get_document(self.layout.template_file.name):
+            return doc
+        raise ValueError("Failed to get document reference for the template.")
+
+    @cached_property
+    def doc_height(self) -> float:
+        return self.docref.height
+
+    @cached_property
+    def doc_width(self) -> float:
+        return self.docref.width
+
+    @cached_property
+    def is_document_reusable(self) -> bool:
+        return True
+
+    @cached_property
+    def save_mode(self) -> Callable[[Path, Document | None], None]:
+        """Callable: Function called to save the rendered image."""
+        if self.config.output_file_type == OutputFileType.PNG:
+            return lambda pth, doc: psd.save_document_png(
+                pth, doc, self.config.png_compression_level
+            )
+        if self.config.output_file_type == OutputFileType.PSD:
+            return psd.save_document_psd
+        return psd.save_document_jpeg
+
+    @cached_property
+    def output_directory(self) -> Path:
+        """Directory where the rendered image will be saved to."""
+        if output_directory := self.layout.file["kwargs"].get("dir", None):
+            return PATH.OUT / output_directory
+        return PATH.OUT
+
+    @cached_property
+    def output_file_name(self) -> Path:
+        path = Path(
+            self.output_directory, sanitize_card_filename(self.layout.art_file.name)
+        ).with_suffix(f".{self.config.output_file_type}")
+
+        # Are we overwriting duplicate names?
+        if not self.config.overwrite_duplicate:
+            path = get_unique_filename(path)
+        return path
+
+    def check_photoshop(self) -> None:
+        """Check if Photoshop is responsive to automation."""
+        # Ensure the Photoshop Application is responsive
+        check = self.app.refresh_app()
+        if not isinstance(check, OSError):
+            return
+
+        # Connection with Photoshop couldn't be established, try again?
+        if not self.pause(
+            f"{get_photoshop_error_message(check)}\nPress OK to try again, or Cancel to end the render.",
+        ):
+            # Cancel the operation
+            raise OSError(check)
+        self.check_photoshop()
+
+    def reset(self) -> None:
+        """Reset the document, purge the cache, end await."""
+        try:
+            if self.is_document_reusable and self.docref:
+                psd.reset_document(self.docref)
+        except PS_EXCEPTIONS:
+            pass
+
+    def cancel(self) -> None:
+        self.event.set()
+
+    def pause(self, message: str | None, show_photoshop: bool = True) -> bool:
+        response = self.render_operation.pause_sync(message, show_photoshop)
+        if self.config.minimize_photoshop:
+            self.app.set_window_state(WindowState.MINIMIZE)
+        return response
+
+    async def pause_async(
+        self, message: str | None, show_photoshop: bool = True
+    ) -> bool:
+        response = await self.render_operation.pause(message, show_photoshop)
+        if self.config.minimize_photoshop:
+            self.app.set_window_state(WindowState.MINIMIZE)
+        return response
+
+    @cached_property
+    def hooks(self) -> list[Callable[[], None]]:
+        """List of methods that will be called during the hooks execution step."""
+        return []
+
+    def run_tasks(
+        self,
+        funcs: list[Callable[[], Any]],
+        message: str,
+        ignore_exception: bool = False,
+    ) -> bool:
+        """Run a list of functions, checking for thread cancellation and exceptions on each.
+
+        Args:
+            funcs: List of functions to perform.
+            message: Error message to raise if exception occurs.
+            warning: Warn the user if True, otherwise raise error.
+
+        Returns:
+            True if tasks completed, False if exception occurred or thread was cancelled.
+        """
+
+        # Execute each function
+        for func in funcs:
+            # Check if thread was cancelled
+            if self.event.is_set():
+                return False
+            try:
+                # Run the task
+                func()
+            except Exception:
+                _logger.exception(self.format_exception_message(message))
+                if not ignore_exception:
+                    return False
+            # Once again, check if thread was cancelled
+            if self.event.is_set():
+                return False
+        return True
+
+    def format_exception_message(self, message: str) -> str:
+        return f"An exception occurred while rendering <b>{self.layout.display_name}</b>: {message}"
+
+    async def execute(self) -> bool:
+        """Entrypoint for processing this template."""
+        # Preliminary Photoshop check
+        if not self.run_tasks(
+            funcs=[self.check_photoshop], message="Unable to reach Photoshop!"
+        ):
+            return False
+
+        if self.config.minimize_photoshop:
+            self.app.set_window_state(WindowState.MINIMIZE)
+
+        # Specific hooks
+        if not self.run_tasks(
+            funcs=self.hooks,
+            message="Encountered an error during triggered hooks step!",
+        ):
+            return False
+
+        # Manual edit step?
+        if self.config.exit_early:
+            await self.pause_async("Rendering paused for manual editing.")
+
+        # Make sure output folder exists
+        self.output_directory.mkdir(parents=True, exist_ok=True)
+
+        # Save the document
+        if not self.run_tasks(
+            funcs=[lambda: self.save_mode(self.output_file_name, self.docref)],
+            message="Error during file save process!",
+        ):
+            return False
+
+        if self.is_document_reusable:
+            self.reset()
+
+        return True
+
+
+class BaseTemplate(CoreTemplate):
     """Master Template for Proxyshop all others should extend to.
 
     Notes:
@@ -97,7 +298,6 @@ class BaseTemplate:
     def __init__(self, layout: NormalLayout):
         # Setup manual properties
         self.layout = layout
-        self.config = layout.config
 
     """
     * Enabled Method Lists
@@ -147,8 +347,7 @@ class BaseTemplate:
 
     @cached_property
     def hooks(self) -> list[Callable[[], None]]:
-        """list[Callable]: List of methods that will be called during the hooks execution step"""
-        hooks: list[Callable[[], None]] = []
+        hooks = super().hooks
         if self.is_creature:
             # Creature hook
             hooks.append(self.hook_creature)
@@ -166,35 +365,6 @@ class BaseTemplate:
     """
     * App Properties
     """
-
-    @cached_property
-    def render_operation(self) -> RenderOperation:
-        raise ValueError("Render operation not assigned")
-
-    @cached_property
-    def file_dialog(self) -> FileDialogModel | None:
-        return None
-
-    @cached_property
-    def message_dialog(self) -> MessageDialogContentModel | None:
-        return None
-
-    @cached_property
-    def event(self) -> Event:
-        """Event: Threading Event used to signal thread cancellation."""
-        return Event()
-
-    @property
-    def app(self) -> PhotoshopHandler:
-        """PhotoshopHandler: Photoshop Application object used to communicate with Photoshop."""
-        return APP.instance
-
-    @cached_property
-    def docref(self) -> Document:
-        """This template's document open in Photoshop."""
-        if doc := psd.get_document(self.layout.template_file.name):
-            return doc
-        raise ValueError("Failed to get document reference for the template.")
 
     @cached_property
     def doc_selection(self) -> Selection:
@@ -232,24 +402,6 @@ class BaseTemplate:
     """
     * File Saving
     """
-
-    @cached_property
-    def save_mode(self) -> Callable[[Path, Document | None], None]:
-        """Callable: Function called to save the rendered image."""
-        if self.config.output_file_type == OutputFileType.PNG:
-            return lambda pth, doc: psd.save_document_png(
-                pth, doc, self.config.png_compression_level
-            )
-        if self.config.output_file_type == OutputFileType.PSD:
-            return psd.save_document_psd
-        return psd.save_document_jpeg
-
-    @cached_property
-    def output_directory(self) -> Path:
-        """Directory where the rendered image will be saved to."""
-        if output_directory := self.layout.file["kwargs"].get("dir", None):
-            return PATH.OUT / output_directory
-        return PATH.OUT
 
     @cached_property
     def output_file_name(self) -> Path:
@@ -1149,7 +1301,7 @@ class BaseTemplate:
     @cached_property
     def watermark_color_map(
         self,
-    ) -> dict[str, tuple[float | int, float | int, float | int]]:
+    ) -> dict[str, tuple[float, float, float]]:
         """Maps color values for Watermark."""
         return {**watermark_color_map}
 
@@ -1228,7 +1380,7 @@ class BaseTemplate:
     @cached_property
     def basic_watermark_color_map(
         self,
-    ) -> dict[str, tuple[float | int, float | int, float | int]]:
+    ) -> dict[str, tuple[float, float, float]]:
         """Maps color values for Basic Land Watermark."""
         return {**basic_watermark_color_map}
 
@@ -1328,74 +1480,6 @@ class BaseTemplate:
             # Validate and execute
             if t and t.validate():
                 t.execute()
-
-    """
-    * Document Actions
-    """
-
-    def check_photoshop(self) -> None:
-        """Check if Photoshop is responsive to automation."""
-        # Ensure the Photoshop Application is responsive
-        check = self.app.refresh_app()
-        if not isinstance(check, OSError):
-            return
-
-        # Connection with Photoshop couldn't be established, try again?
-        if not self.pause(
-            f"{get_photoshop_error_message(check)}\nPress OK to try again, or Cancel to end the render.",
-        ):
-            # Cancel the operation
-            raise OSError(check)
-        self.check_photoshop()
-
-    def reset(self) -> None:
-        """Reset the document, purge the cache, end await."""
-        try:
-            if self.docref:
-                psd.reset_document(self.docref)
-        except PS_EXCEPTIONS:
-            pass
-
-    """
-    * Tasks and Logging
-    """
-
-    def run_tasks(
-        self,
-        funcs: list[Callable[[], Any]],
-        message: str,
-        ignore_exception: bool = False,
-    ) -> bool:
-        """Run a list of functions, checking for thread cancellation and exceptions on each.
-
-        Args:
-            funcs: List of functions to perform.
-            message: Error message to raise if exception occurs.
-            warning: Warn the user if True, otherwise raise error.
-
-        Returns:
-            True if tasks completed, False if exception occurred or thread was cancelled.
-        """
-
-        # Execute each function
-        for func in funcs:
-            # Check if thread was cancelled
-            if self.event.is_set():
-                return False
-            try:
-                # Run the task
-                func()
-            except Exception:
-                _logger.exception(self.format_exception_message(message))
-                if not ignore_exception:
-                    return False
-            # Once again, check if thread was cancelled
-            if self.event.is_set():
-                return False
-        return True
-
-    def format_exception_message(self, message: str) -> str:
-        return f"An exception occurred while rendering <b>{self.layout.display_name}</b>: {message}"
 
     """
     * Layer Generator Utilities
@@ -1621,23 +1705,7 @@ class BaseTemplate:
     * Execution Sequence
     """
 
-    def cancel(self) -> None:
-        self.event.set()
-
-    def pause(self, message: str | None, show_photoshop: bool = True) -> bool:
-        response = self.render_operation.pause_sync(message, show_photoshop)
-        if self.config.minimize_photoshop:
-            self.app.set_window_state(WindowState.MINIMIZE)
-        return response
-
-    async def pause_async(
-        self, message: str | None, show_photoshop: bool = True
-    ) -> bool:
-        response = await self.render_operation.pause(message, show_photoshop)
-        if self.config.minimize_photoshop:
-            self.app.set_window_state(WindowState.MINIMIZE)
-        return response
-
+    @override
     async def execute(self) -> bool:
         """Perform actions to render the card using this template.
 
@@ -1655,16 +1723,16 @@ class BaseTemplate:
         if self.config.minimize_photoshop:
             self.app.set_window_state(WindowState.MINIMIZE)
 
-        # Pre-process layout data
-        if not self.run_tasks(
-            funcs=self.pre_render_methods, message="Pre-processing layout data failed!"
-        ):
-            return False
-
         # Load in the PSD template
         if not self.run_tasks(
             funcs=[lambda: self.app.load(self.layout.template_file)],
             message="PSD template failed to load!",
+        ):
+            return False
+
+        # Pre-process layout data
+        if not self.run_tasks(
+            funcs=self.pre_render_methods, message="Pre-processing layout data failed!"
         ):
             return False
 
@@ -1751,8 +1819,10 @@ class BaseTemplate:
         ):
             return False
 
-        # Reset document
-        self.reset()
+        if self.is_document_reusable:
+            # Reset document
+            self.reset()
+
         return True
 
 

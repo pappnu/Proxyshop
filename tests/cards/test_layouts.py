@@ -14,7 +14,7 @@ from src.cards import (
     parse_card_info,
     process_card_data,
 )
-from src.layouts import NormalLayout, layout_map
+from src.layouts import BaseLayout, NormalLayout, layout_map
 from src.utils.data_structures import parse_model
 from src.utils.scryfall import CardIdentifier, ScryfallCard, get_cards_collection
 from tests.testing_utils import TestDataPaths
@@ -42,6 +42,34 @@ class TestLayouts:
 
             for _ in as_completed(tasks):
                 pass
+
+
+def test_base_layout_properties_from_card_details() -> None:
+    source_file = Path("card.png")
+    card_details: CardDetails = {
+        "name": "Card Name",
+        "set": "tst",
+        "number": "1",
+        "artist": "",
+        "creator": "Creator",
+        "file": source_file,
+        "kwargs": {
+            "art": "custom.png",
+            "pano_size": "2x3",
+            "pano_elem": "4",
+        },
+    }
+
+    layout = BaseLayout(card_details, CFG)
+
+    assert layout.file is card_details
+    assert layout.input_name == "Card Name"
+    assert layout.creator == "Creator"
+    assert layout.art_file == Path("custom.png")
+    assert layout.panorama_size == (2, 3)
+    assert layout.panorama_element == (0, 2)
+    assert layout.is_panorama
+    assert layout.is_vertical_panorama
 
 
 def _test_batch_of_layout_test_cards(
