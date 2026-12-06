@@ -1301,7 +1301,7 @@ class BaseTemplate(CoreTemplate):
     @cached_property
     def watermark_color_map(
         self,
-    ) -> dict[str, tuple[float | int, float | int, float | int]]:
+    ) -> dict[str, tuple[float, float, float]]:
         """Maps color values for Watermark."""
         return {**watermark_color_map}
 
@@ -1380,7 +1380,7 @@ class BaseTemplate(CoreTemplate):
     @cached_property
     def basic_watermark_color_map(
         self,
-    ) -> dict[str, tuple[float | int, float | int, float | int]]:
+    ) -> dict[str, tuple[float, float, float]]:
         """Maps color values for Basic Land Watermark."""
         return {**basic_watermark_color_map}
 

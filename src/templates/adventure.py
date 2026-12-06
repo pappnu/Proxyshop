@@ -2,7 +2,7 @@
 * Adventure Templates
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from functools import cached_property
 
 from photoshop.api._artlayer import ArtLayer
@@ -15,6 +15,7 @@ from src.layouts import AdventureLayout
 from src.schema.colors import ColorObject, GradientConfig
 from src.templates._core import NormalTemplate
 from src.templates._vector import VectorTemplate
+from src.utils.adobe import ReferenceLayer
 
 """
 * Modifier Classes
@@ -27,6 +28,10 @@ class AdventureMod(NormalTemplate):
     Adds:
         * Adventure side text layers (Mana cost, name, typeline, and oracle text) and textbox reference.
     """
+
+    @cached_property
+    def is_adventure(self) -> bool:
+        return isinstance(self.layout, AdventureLayout)
 
     """
     * Mixin Methods
@@ -76,7 +81,7 @@ class AdventureMod(NormalTemplate):
     """
 
     @cached_property
-    def textbox_reference_adventure(self) -> ArtLayer | None:
+    def textbox_reference_adventure(self) -> ReferenceLayer | None:
         return psd.get_reference_layer(
             LAYERS.TEXTBOX_REFERENCE_ADVENTURE, self.text_group
         )
@@ -134,62 +139,62 @@ class AdventureVectorMod(AdventureMod, VectorTemplate):
 
     # Color Maps
     @cached_property
-    def adventure_name_color_map(self) -> dict[str, tuple[float, float, float]]:
+    def adventure_name_color_map(self) -> dict[str, ColorObject]:
         """Maps color values to adventure name box."""
         return {
-            "W": (179, 172, 156),
-            "U": (43, 126, 167),
-            "B": (104, 103, 102),
-            "R": (159, 83, 59),
-            "G": (68, 96, 63),
-            # There are no colorless adventure cards as of now
-            "Colorless": (-1, -1, -1),
-            "Gold": (166, 145, 80),
-            "Land": (177, 166, 169),
+            "W": "#b3ac9c",
+            "U": "#2b7ea7",
+            "B": "#686766",
+            "R": "#9f533b",
+            "G": "#44603f",
+            # There are no colorless adventure cards as of 2026-01-12
+            "Colorless": "#8d8686",
+            "Gold": "#a69150",
+            "Land": "#b1a6a9",
         }
 
     @cached_property
-    def adventure_typeline_color_map(self) -> dict[str, tuple[float, float, float]]:
+    def adventure_typeline_color_map(self) -> dict[str, ColorObject]:
         """Maps color values to adventure typeline box."""
         return {
-            "W": (129, 120, 103),
-            "U": (3, 94, 127),
-            "B": (44, 41, 40),
-            "R": (124, 51, 33),
-            "G": (11, 53, 30),
-            "Colorless": (-1, -1, -1),
-            "Gold": (117, 90, 40),
-            "Land": (154, 137, 130),
+            "W": "#817867",
+            "U": "#035e7f",
+            "B": "#2c2928",
+            "R": "#7c3321",
+            "G": "#0b351e",
+            "Colorless": "#585556",
+            "Gold": "#755a28",
+            "Land": "#9a8982",
         }
 
     @cached_property
     def adventure_typeline_accent_color_map(
         self,
-    ) -> dict[str, tuple[float, float, float]]:
+    ) -> dict[str, ColorObject]:
         """Maps color values to adventure typeline accent box."""
         return {
-            "W": (90, 82, 71),
-            "U": (2, 67, 96),
-            "B": (20, 17, 19),
-            "R": (81, 34, 22),
-            "G": (2, 34, 16),
-            "Colorless": (-1, -1, -1),
-            "Gold": (75, 62, 37),
-            "Land": (115, 98, 89),
+            "W": "#5a5247",
+            "U": "#024360",
+            "B": "#141113",
+            "R": "#512216",
+            "G": "#022210",
+            "Colorless": "#484345",
+            "Gold": "#4b3e25",
+            "Land": "#736259",
         }
 
     @cached_property
-    def adventure_wings_color_map(self) -> dict[str, tuple[float, float, float]]:
+    def adventure_wings_color_map(self) -> dict[str, ColorObject]:
         """Maps color values to adventure wings."""
         return {
-            "W": (213, 203, 181),
-            "U": (181, 198, 213),
-            "B": (162, 155, 152),
-            "R": (192, 142, 115),
-            "G": (174, 174, 155),
-            "Colorless": (-1, -1, -1),
-            "Gold": (196, 172, 131),
-            "Land": (194, 178, 177),
+            "W": "#d5cbb5",
+            "U": "#b5c6d5",
+            "B": "#a29b98",
+            "R": "#c08e73",
+            "G": "#aeae9b",
+            "Colorless": "#a4a2a1",
+            "Gold": "#c4ac83",
+            "Land": "#c2b2b1",
         }
 
     """
@@ -199,12 +204,10 @@ class AdventureVectorMod(AdventureMod, VectorTemplate):
     @cached_property
     def frame_layer_methods(self) -> list[Callable[[], None]]:
         """Add Adventure frame layers step."""
-        funcs = (
-            [self.enable_adventure_layers]
-            if isinstance(self.layout, AdventureLayout)
-            else []
-        )
-        return [*super().frame_layer_methods, *funcs]
+        funcs = super().frame_layer_methods
+        if self.is_adventure:
+            funcs.append(self.enable_adventure_layers)
+        return funcs
 
     """
     * Groups
@@ -213,7 +216,9 @@ class AdventureVectorMod(AdventureMod, VectorTemplate):
     @cached_property
     def textbox_group(self) -> LayerSet | None:
         """LayerSet: Use right page of storybook as main textbox group."""
-        return psd.getLayerSet(LAYERS.RIGHT, self.adventure_group)
+        if self.is_adventure:
+            return psd.getLayerSet(LAYERS.RIGHT, self.adventure_group)
+        return super().textbox_group
 
     """
     * Adventure Groups
@@ -259,14 +264,18 @@ class AdventureVectorMod(AdventureMod, VectorTemplate):
     """
 
     @cached_property
-    def adventure_textbox_colors(self) -> str:
+    def adventure_textbox_colors(
+        self,
+    ) -> ColorObject | Sequence[ColorObject] | Sequence[GradientConfig]:
         """Colors to use for adventure textbox textures."""
         if isinstance(self.layout, AdventureLayout):
             return self.layout.adventure_colors
         return ""
 
     @cached_property
-    def adventure_name_colors(self) -> tuple[float, float, float]:
+    def adventure_name_colors(
+        self,
+    ) -> ColorObject | Sequence[ColorObject] | Sequence[GradientConfig]:
         """Colors to use for adventure name box."""
         if isinstance(self.layout, AdventureLayout):
             return self.adventure_name_color_map.get(
@@ -275,7 +284,9 @@ class AdventureVectorMod(AdventureMod, VectorTemplate):
         return (0, 0, 0)
 
     @cached_property
-    def adventure_typeline_colors(self) -> tuple[float, float, float]:
+    def adventure_typeline_colors(
+        self,
+    ) -> ColorObject | Sequence[ColorObject] | Sequence[GradientConfig]:
         """Colors to use for adventure typeline box."""
         if isinstance(self.layout, AdventureLayout):
             return self.adventure_typeline_color_map.get(
@@ -284,7 +295,9 @@ class AdventureVectorMod(AdventureMod, VectorTemplate):
         return (0, 0, 0)
 
     @cached_property
-    def adventure_typeline_accent_colors(self) -> tuple[float, float, float]:
+    def adventure_typeline_accent_colors(
+        self,
+    ) -> ColorObject | Sequence[ColorObject] | Sequence[GradientConfig]:
         """Colors to use for adventure typeline accent box."""
         if isinstance(self.layout, AdventureLayout):
             return self.adventure_typeline_accent_color_map.get(
@@ -293,7 +306,9 @@ class AdventureVectorMod(AdventureMod, VectorTemplate):
         return (0, 0, 0)
 
     @cached_property
-    def adventure_wings_colors(self) -> ColorObject | list[GradientConfig]:
+    def adventure_wings_colors(
+        self,
+    ) -> ColorObject | Sequence[ColorObject] | Sequence[GradientConfig]:
         """Colors to use for adventure wings."""
         return psd.get_pinline_gradient(
             self.identity
@@ -313,9 +328,12 @@ class AdventureVectorMod(AdventureMod, VectorTemplate):
 
     @cached_property
     def textbox_masks(self) -> list[ArtLayer]:
-        if layer := psd.getLayer(LAYERS.HALF, [LAYERS.MASKS, LAYERS.RIGHT]):
-            return [layer]
-        return []
+        masks = super().textbox_masks
+        if self.is_adventure and (
+            layer := psd.getLayer(LAYERS.HALF, [LAYERS.MASKS, LAYERS.RIGHT])
+        ):
+            masks.append(layer)
+        return masks
 
     """
     * Adventure Frame Methods
