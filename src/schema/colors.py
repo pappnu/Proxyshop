@@ -177,22 +177,8 @@ class SymbolColorMap(BaseModel):
 * Layer Color Maps
 """
 
-color_map: dict[str, ColorObject] = {
-    "W": (246, 246, 239),
-    "U": (0, 117, 190),
-    "B": (39, 38, 36),
-    "R": (239, 56, 39),
-    "G": (0, 123, 67),
-    "Gold": (246, 210, 98),
-    "Land": (174, 151, 135),
-    "Artifact": (230, 236, 242),
-    "Colorless": (230, 236, 242),
-    "Vehicle": (77, 45, 5),
-}
-"""Defines RGB or CMYK color values mapped to string keys."""
 
-
-watermark_color_map = {
+watermark_color_map: dict[str, tuple[float, float, float]] = {
     # Default watermark colors
     "W": (183, 157, 88),
     "U": (140, 172, 197),
@@ -205,7 +191,7 @@ watermark_color_map = {
     "Colorless": (100, 125, 134),
 }
 
-basic_watermark_color_map = {
+basic_watermark_color_map: dict[str, tuple[float, float, float]] = {
     # Basic land watermark colors
     "W": (248, 249, 243),
     "U": (0, 115, 178),
@@ -216,21 +202,83 @@ basic_watermark_color_map = {
     "Snow": (255, 255, 255),
 }
 
-pinlines_color_map = {
-    # Default pinline colors
-    "W": (246, 246, 239),
-    "U": (0, 117, 190),
-    "B": (39, 38, 36),
-    "R": (239, 56, 39),
-    "G": (0, 123, 67),
-    "Gold": (246, 210, 98),
-    "Land": (174, 151, 135),
-    "Artifact": (230, 236, 242),
-    "Colorless": (230, 236, 242),
-    "Vehicle": (77, 45, 5),
+pinlines_color_map: dict[str, ColorObject] = {
+    "W": "#f6f7f1",
+    "U": "#0083c1",
+    "B": "#2c2821",
+    "R": "#ed421f",
+    "G": "#058140",
+    "Gold": "#efd16b",
+    "Land": "#a59684",
+    "Artifact": "#e3e4e6",
+    "Colorless": "#e3e4e6",
+    "Vehicle": "#e3e4e6",
 }
+"""Default pinline colors"""
 
-indicator_color_map = {
+borderless_pinlines_color_map: dict[str, ColorObject] = {
+    "W": "#f6f6ef",
+    "U": "#0077b3",
+    "B": "#3a3832",
+    "R": "#d6523d",
+    "G": "#0d7446",
+    "Gold": "#ecd26f",
+    "Land": "#a59385",
+    "Artifact": "#899ba6",
+    "Colorless": "#c0bebc",
+    "Vehicle": "#8c5a3e",
+}
+"""Default pinline colors for borderless cards"""
+
+borderless_crown_color_map: dict[str, ColorObject] = {
+    "W": "#f8f4f0",
+    "U": "#006dae",
+    "B": "#393431",
+    "R": "#de3c23",
+    "G": "#006d42",
+    "Gold": "#efd16b",
+    "Land": "#a59684",
+    "Artifact": "#b5c5cd",
+    "Colorless": "#d6d6dc",
+    "Vehicle": "#b5c5cd",
+}
+"""Default colors for borderless crown"""
+
+borderless_name_box_color_map: dict[str, ColorObject] = {
+    "W": "#878377",
+    "U": "#0070ba",
+    "B": "#282523",
+    "R": "#a62112",
+    "G": "#09523c",
+    "Gold": "#947732",
+    "Land": "#8f8c88",
+    "Artifact": "#365d6b",
+    "Colorless": "#82807d",
+    "Vehicle": "#365d6b",
+}
+"""Default colors for borderless name box"""
+
+borderless_pt_box_color_map: dict[str, ColorObject] = {
+    "W": "#7e7364",
+    "U": "#1f5578",
+    "B": "#3c352e",
+    "R": "#9a292b",
+    "G": "#174f2f",
+    "Gold": "#876a40",
+    "Land": "#8f8c88",
+    "Artifact": "#35636e",
+    "Colorless": "#797979",
+    "Vehicle": "#5b3222",
+}
+"""Default colors for borderless PT box"""
+
+borderless_pt_box_pinlines_color_map: dict[str, ColorObject] = {
+    **borderless_pinlines_color_map,
+    "Vehicle": "#8c5a3e",
+}
+"""Default colors for borderless PT box pinlines"""
+
+indicator_color_map: dict[str, ColorObject] = {
     # Default color indicator colors
     "W": (248, 244, 240),
     "U": (0, 109, 174),
@@ -242,7 +290,7 @@ indicator_color_map = {
     "Land": (165, 150, 132),
 }
 
-crown_color_map = {
+crown_color_map: dict[str, ColorObject] = {
     # Legendary crown colors
     "W": (248, 244, 240),
     "U": (0, 109, 174),
@@ -255,27 +303,27 @@ crown_color_map = {
     "Colorless": (214, 214, 220),
 }
 
-saga_banner_color_map = {
+saga_banner_color_map: dict[str, ColorObject] = {
     # Saga banner colors
-    "W": (241, 225, 193),
-    "U": (37, 89, 177),
-    "B": (59, 51, 48),
-    "R": (218, 56, 44),
-    "G": (1, 99, 58),
-    "Gold": (204, 173, 116),
-    "Artifact": (200, 205, 234),
-    "Land": (106, 89, 81),
+    "W": "#eee3c4",
+    "U": "#2759af",
+    "B": "#383330",
+    "R": "#d7392c",
+    "G": "#254c2e",
+    "Gold": "#ccad63",
+    "Artifact": "#c8c9e3",
+    "Land": "#80685f",
 }
 
-saga_stripe_color_map = {
+saga_stripe_color_map: dict[str, ColorObject] = {
     # Saga stripe colors
-    "W": (235, 209, 156),
-    "U": (34, 72, 153),
-    "B": (30, 24, 18),
-    "R": (197, 41, 30),
-    "G": (2, 84, 46),
-    "Gold": (135, 107, 45),
-    "Artifact": (163, 171, 202),
-    "Land": (55, 47, 41),
+    "W": "#e4d19a",
+    "U": "#21448c",
+    "B": "#160e0c",
+    "R": "#d03027",
+    "G": "#14412e",
+    "Gold": "#8a7535",
+    "Artifact": "#9bafd0",
+    "Land": "#383330",
     "Dual": (42, 42, 42),
 }
