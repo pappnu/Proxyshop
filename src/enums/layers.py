@@ -62,6 +62,7 @@ class LAYERS(StrEnum):
     LEGENDARY_CROWN = "Legendary Crown"
     PINLINES_TEXTBOX = "Pinlines & Textbox"
     PINLINES = "Pinlines"
+    REFERENCES = "References"
     LAND_PINLINES_TEXTBOX = "Land Pinlines & Textbox"
     COMPANION = "Companion"
     BACKGROUND = "Background"
@@ -250,6 +251,21 @@ class LAYERS(StrEnum):
     TEXTBOX_REFERENCE_ADVENTURE = "Textbox Reference - Adventure"
     DIVIDER_ADVENTURE = "Divider - Adventure"
     WINGS = "Wings"
+
+    # Secondary text box for, e.g., Adventure layout
+    SECONDARY = "Secondary"
+    SECONDARY_TEXT = "Secondary Text"
+    SECONDARY_PINLINES = "Secondary Pinlines"
+    SECONDARY_TEXTBOX = "Secondary Textbox"
+    SECONDARY_TWINS = "Secondary Name & Title Boxes"
+    NAME_SECONDARY = "Name - Secondary"
+    TYPE_LINE_SECONDARY = "Typeline - Secondary"
+    TYPE_LINE_ACCENT_SECONDARY = "Typeline Accent - Secondary"
+    NAME_TEXT_SECONDARY = "Card Name - Secondary"
+    MANA_COST_SECONDARY = "Mana Cost - Secondary"
+    RULES_TEXT_SECONDARY = "Rules Text - Secondary"
+    TEXTBOX_REFERENCE_SECONDARY = "Textbox Reference - Secondary"
+    DIVIDER_SECONDARY = "Divider - Secondary"
 
     # Prepare
     PREPARE = "Prepare"
