@@ -98,7 +98,7 @@ def get_group_dimensions(group: LayerSet) -> LayerDimensions:
     return dims
 
 
-def get_layer_width(layer: ArtLayer | LayerSet) -> float | int:
+def get_layer_width(layer: ArtLayer | LayerSet) -> float:
     """Returns the width of a given layer.
 
     Args:
@@ -108,10 +108,10 @@ def get_layer_width(layer: ArtLayer | LayerSet) -> float | int:
         int: Width of the layer in pixels.
     """
     bounds = layer.bounds
-    return int(bounds[2] - bounds[0])
+    return bounds[2] - bounds[0]
 
 
-def get_layer_height(layer: ArtLayer | LayerSet) -> float | int:
+def get_layer_height(layer: ArtLayer | LayerSet) -> float:
     """Returns the height of a given layer.
 
     Args:
@@ -121,7 +121,7 @@ def get_layer_height(layer: ArtLayer | LayerSet) -> float | int:
         int: Height of the layer in pixels.
     """
     bounds = layer.bounds
-    return int(bounds[3] - bounds[1])
+    return bounds[3] - bounds[1]
 
 
 def get_document_dimensions(document: Document) -> LayerDimensions:
