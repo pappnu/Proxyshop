@@ -1,24 +1,32 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from functools import cached_property
+from itertools import pairwise
 
 from photoshop.api._artlayer import ArtLayer
 from photoshop.api._layerSet import LayerSet
+from photoshop.api.enumerations import ElementPlacement
 
 from src.enums.layers import LAYERS
 from src.helpers.bounds import (
+    get_bounds_no_effects,
     get_group_dimensions,
     get_layer_dimensions,
     get_layer_height,
 )
+from src.helpers.colors import get_pinline_gradient
+from src.helpers.effects import set_fill_opacity
 from src.helpers.layers import duplicate_group, getLayer, getLayerSet
-from src.helpers.position import spread_layers_over_reference
+from src.helpers.position import align, spread_layers_over_reference
+from src.helpers.shapes import create_shape_layer
 from src.helpers.text import scale_text_layers_to_height
 from src.layouts import StationLayout
-from src.templates._core import NormalTemplate
+from src.schema.colors import ColorObject, GradientConfig, borderless_name_box_color_map
+from src.templates._core import BaseTemplate
+from src.templates._vector import VectorTemplate
 from src.text_layers import FormattedTextField
 
 
-class StationMod(NormalTemplate):
+class StationMod(BaseTemplate):
     """
     A template modifier for Station cards introduced in Edge of Eternities.
 
@@ -214,14 +222,19 @@ class StationMod(NormalTemplate):
 
             ability_layers = [self.text_layer_rules, *self.station_level_text_layers]
 
+            min_layer_height = get_layer_height(self.station_requirement_groups[0])
+
             # Resize text items till they fit in the available space
             scale_text_layers_to_height(
                 text_layers=ability_layers,
                 ref_height=total_height,
+                min_height=min_layer_height,
             )
 
             # Get the exact gap between each layer left over
-            layer_heights = sum([get_layer_height(lyr) for lyr in ability_layers])
+            layer_heights = sum(
+                [max(get_layer_height(lyr), min_layer_height) for lyr in ability_layers]
+            )
             gap = (ref_height - layer_heights) * (spacing / spacing_total)
             inside_gap = (ref_height - layer_heights) * (spacing / spacing_total)
 
@@ -231,6 +244,7 @@ class StationMod(NormalTemplate):
                 ref=self.textbox_reference,
                 gap=gap,
                 inside_gap=inside_gap,
+                min_height=min_layer_height,
             )
 
             # Shift requirement and pt elements
@@ -245,3 +259,138 @@ class StationMod(NormalTemplate):
                     self.align_center_ys(pt, level_text)
 
     # endregion Positioning methods
+
+
+class StationVectorMod(VectorTemplate, StationMod):
+    """
+    A vector template modifier for Station cards introduced in Edge of Eternities.
+
+    Adds on top of StationMod:
+        * Coloring of station requirement and PT pinlines.
+        * Generation of colored textbox backgrounds for the Station levels.
+    """
+
+    @cached_property
+    def station_textbox_color_opacity_bounds(self) -> tuple[float, float]:
+        return (70, 100)
+
+    @cached_property
+    def station_badge_pinline_colors(
+        self,
+    ) -> ColorObject | Sequence[ColorObject] | Sequence[GradientConfig]:
+        return self.pt_colors
+
+    @cached_property
+    def station_textbox_color_map(self) -> dict[str, ColorObject]:
+        return {**borderless_name_box_color_map, "Gold": "#856c0b"}
+
+    @cached_property
+    def station_textbox_colors(
+        self,
+    ) -> ColorObject | Sequence[ColorObject] | Sequence[GradientConfig]:
+        return get_pinline_gradient(
+            self.identity
+            if 1 < len(self.identity) < self.color_limit
+            else self.pinlines,
+            color_map=self.station_textbox_color_map,
+        )
+
+    def get_station_pt_pinlines_layer(
+        self, layer: LayerSet
+    ) -> ArtLayer | LayerSet | None:
+        """Getter for the pinlines of a Station PT group."""
+        return getLayer(LAYERS.PINLINES, layer)
+
+    def get_station_requirement_pinlines_layer(
+        self, layer: LayerSet
+    ) -> ArtLayer | LayerSet | None:
+        """Getter for the pinlines of a Station requirement group."""
+        return self.get_station_pt_pinlines_layer(layer)
+
+    def generate_station_textbox_layers(
+        self,
+        textbox_reference: ArtLayer | LayerSet,
+        text_layers: Sequence[ArtLayer | LayerSet],
+    ) -> list[ArtLayer]:
+        """Create textbox shapes evenly spaced around each text layer."""
+        if not text_layers:
+            return []
+
+        left, top, right, bottom = get_bounds_no_effects(textbox_reference)
+        bounds = [layer.bounds for layer in text_layers]
+        vertical_edges = [top]
+        vertical_edges.extend(
+            (upper[3] + lower[1]) / 2 for upper, lower in pairwise(bounds)
+        )
+        vertical_edges.append(bottom)
+
+        shapes: list[ArtLayer] = []
+        for index, _ in enumerate(text_layers):
+            shape = create_shape_layer(
+                (
+                    {"x": left, "y": vertical_edges[index]},
+                    {"x": right, "y": vertical_edges[index]},
+                    {"x": right, "y": vertical_edges[index + 1]},
+                    {"x": left, "y": vertical_edges[index + 1]},
+                ),
+                name=f"Station {index}",
+                relative_layer=textbox_reference,
+                placement=ElementPlacement.PlaceBefore,
+            )
+            shapes.append(shape)
+
+        return shapes
+
+    def layer_positioning_station(self) -> None:
+        super().layer_positioning_station()
+
+        if (
+            self.textbox_shape
+            and self.text_layer_rules
+            and (
+                textboxes := self.generate_station_textbox_layers(
+                    self.textbox_shape,
+                    [self.text_layer_rules, *self.station_level_text_layers],
+                )
+            )
+        ):
+            multiplier = (
+                self.station_textbox_color_opacity_bounds[1]
+                - self.station_textbox_color_opacity_bounds[0]
+            ) / max(1, len(textboxes) - 2)
+            for index, textbox in enumerate(textboxes[1:]):
+                if color_layer := self.generate_layer(
+                    group=textbox,
+                    colors=self.station_textbox_colors,
+                ):
+                    set_fill_opacity(
+                        self.station_textbox_color_opacity_bounds[0]
+                        + index * multiplier,
+                        color_layer,
+                    )
+
+            self.textbox_shape.visible = False
+
+            station_rules_text_layers = [
+                self.text_layer_rules,
+                *self.station_level_text_layers,
+            ]
+            for text_layer, textbox in zip(
+                station_rules_text_layers,
+                textboxes,
+            ):
+                align("center_y", text_layer, textbox)
+
+            for requirement_group, pt_group, textbox in zip(
+                self.station_requirement_groups, self.station_pt_groups, textboxes[1:]
+            ):
+                align("center_y", requirement_group, textbox)
+                if pt_group.visible:
+                    align("center_y", pt_group, textbox)
+
+        for layer in self.station_pt_groups:
+            if target := self.get_station_pt_pinlines_layer(layer):
+                self.generate_layer(target, self.station_badge_pinline_colors)
+        for layer in self.station_requirement_groups:
+            if target := self.get_station_requirement_pinlines_layer(layer):
+                self.generate_layer(target, self.station_badge_pinline_colors)

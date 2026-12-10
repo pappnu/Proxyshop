@@ -203,6 +203,7 @@ def spread_layers_over_reference(
     gap: float = 0,
     inside_gap: float = 0,
     outside_matching: bool = True,
+    min_height: float | None = None,
 ) -> float:
     """Spread layers apart across a reference layer.
 
@@ -212,19 +213,24 @@ def spread_layers_over_reference(
         gap: Gap between the top of the reference and the first layer, or between all layers if not provided.
         inside_gap: Gap between each layer, calculated using leftover space if not provided.
         outside_matching: If enabled, will enforce top and bottom gap to match.
+        min_height: Minimum height reserved for each layer.
 
     Returns:
         Calculated or given inside gap
     """
     # Get reference dimensions if not provided
     height = ref.dims["height"]
+    layer_heights = [
+        max(get_layer_height(layer), min_height)
+        if min_height is not None
+        else get_layer_height(layer)
+        for layer in layers
+    ]
 
     # Calculate outside gap if not provided
     outside_gap = gap
     if not gap:
-        total_space = height - sum(
-            [get_layer_dimensions(layer)["height"] for layer in layers]
-        )
+        total_space = height - sum(layer_heights)
         outside_gap = total_space / (len(layers) + 1)
 
     # Position the top layer relative to the reference
@@ -236,16 +242,29 @@ def spread_layers_over_reference(
         # Calculate the inside gap
         ignored = 2 if outside_matching else 1
         spaces = len(layers) - 1 if outside_matching else len(layers)
-        total_space = height - sum(
-            [get_layer_dimensions(layer)["height"] for layer in layers]
-        )
+        total_space = height - sum(layer_heights)
         inside_gap = (total_space - (ignored * gap)) / spaces
     elif not gap:
         # Use the outside gap uniformly
         inside_gap = outside_gap
 
     # Position the bottom layers relative to the top
-    space_layers_apart(layers, inside_gap)
+    if min_height is None:
+        space_layers_apart(layers, inside_gap)
+    else:
+        # Center layers that don't fill their reserved space in it
+        slot_top = ref.bounds[1] + outside_gap
+        for layer in layers:
+            layer_bounds = layer.bounds
+            layer_top = layer_bounds[1]
+            layer_height = layer_bounds[3] - layer_top
+            reserved_height = max(layer_height, min_height)
+            center_offset = (
+                (min_height - layer_height) / 2 if layer_height < min_height else 0
+            )
+            delta = slot_top + center_offset - layer_top
+            layer.translate(0, delta)
+            slot_top += reserved_height + inside_gap
 
     return inside_gap
 
