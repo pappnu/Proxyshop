@@ -656,3 +656,11 @@ def get_stroke_details(layer: ArtLayer | LayerSet) -> StrokeDetails | None:
         frame_fx: ActionDescriptor = layer_effects.getObjectValue(frame_fx_id)
 
         return {"size": frame_fx.getInteger(APP.instance.sID("size"))}
+
+
+def show_layer_recursively(layer: ArtLayer | LayerSet) -> None:
+    """Makes layer and its parents visible."""
+    layer.visible = True
+    while isinstance((parent := layer.parent), LayerSet):
+        parent.visible = True
+        layer = parent

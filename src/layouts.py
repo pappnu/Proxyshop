@@ -950,11 +950,13 @@ class NormalLayout(BaseLayout):
     """
 
     @cached_property
-    def transform_icon(self) -> str:
-        """Transform icon if provided, data possibly deprecated in modern practice."""
+    def transform_icon(self) -> str | None:
+        """Transform icon if provided."""
         for effect in self.frame_effects:
             if effect in TransformIcons:
                 return effect
+        if not self.is_transform:
+            return None
         # Cover special Havengul Lab case
         if self.scryfall.oracle_id == "e71ac446-02a4-4468-8d29-f28b21617665":
             return TransformIcons.UPSIDEDOWN

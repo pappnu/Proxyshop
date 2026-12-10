@@ -296,7 +296,7 @@ class ClassVectorTemplate(VectorNyxMod, ClassMod, VectorTemplate):
     @cached_property
     def is_name_shifted(self) -> bool:
         """Back face TF symbol is on right side."""
-        return bool(self.is_transform and self.is_front)
+        return bool(self.has_transform_icon and self.is_front)
 
     """
     * Colors
@@ -416,7 +416,7 @@ class ClassVectorTemplate(VectorNyxMod, ClassMod, VectorTemplate):
             shapes.append(group)
         if group := psd.getLayerSet(
             (LAYERS.TRANSFORM_FRONT if self.is_front else LAYERS.TRANSFORM_BACK)
-            if self.is_transform
+            if self.has_transform_icon
             else LAYERS.NORMAL,
             [self.pinlines_group, LAYERS.SHAPE],
         ):
@@ -428,7 +428,7 @@ class ClassVectorTemplate(VectorNyxMod, ClassMod, VectorTemplate):
         """Support both front and back face Transform shapes."""
         return psd.getLayer(
             (LAYERS.TRANSFORM_FRONT if self.is_front else LAYERS.TRANSFORM_BACK)
-            if self.is_transform
+            if self.has_transform_icon
             else LAYERS.NORMAL,
             [self.twins_group, LAYERS.SHAPE],
         )

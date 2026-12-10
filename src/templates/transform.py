@@ -11,6 +11,7 @@ from photoshop.api._layerSet import LayerSet
 import src.helpers as psd
 from src.enums.layers import LAYERS
 from src.enums.mtg import TransformIcons
+from src.helpers.layers import show_layer_recursively
 from src.helpers.position import DimensionNames
 from src.templates._core import BaseTemplate, NormalTemplate
 from src.templates._vector import VectorTemplate
@@ -21,7 +22,42 @@ from src.text_layers import TextField
 """
 
 
-class TransformMod(BaseTemplate):
+class TransformIconMod(BaseTemplate):
+    """Adds support for non-transform layout transform icons, e.g. for Lesson cards."""
+
+    @cached_property
+    def is_name_shifted(self) -> bool:
+        return super().is_name_shifted or self.has_transform_icon
+
+    @cached_property
+    def frame_layer_methods(self) -> list[Callable[[], None]]:
+        methods = super().frame_layer_methods
+        if self.has_transform_icon:
+            methods.append(self.enable_transform_icon)
+        return methods
+
+    @cached_property
+    def dfc_group(self) -> LayerSet | None:
+        if self.has_transform_icon:
+            return psd.getLayerSet(
+                LAYERS.FRONT if self.is_front else LAYERS.BACK,
+                (self.text_group, LAYERS.TRANSFORM),
+            )
+        return super().dfc_group
+
+    @cached_property
+    def transform_icon_layer(self) -> ArtLayer | None:
+        """Transform icon layer."""
+        if self.layout.transform_icon:
+            return psd.getLayer(self.layout.transform_icon, self.dfc_group)
+
+    def enable_transform_icon(self) -> None:
+        """Enable the transform icon layer."""
+        if self.transform_icon_layer:
+            show_layer_recursively(self.transform_icon_layer)
+
+
+class TransformMod(TransformIconMod):
     """
     * Modifier for Transform templates.
 
@@ -78,11 +114,6 @@ class TransformMod(BaseTemplate):
 
     def enable_transform_layers(self) -> None:
         """Enable layers that are required by transform cards."""
-
-        # Enable transform icon
-        if self.transform_icon_layer:
-            self.transform_icon_layer.visible = True
-
         # Enable front / back specific layers
         if self.is_front:
             return self.enable_transform_layers_front()
@@ -134,20 +165,6 @@ class TransformMod(BaseTemplate):
 
 class VectorTransformMod(TransformMod, VectorTemplate):
     """Transform mod for vector templates."""
-
-    """
-    * Transform Frame Layer Methods
-    """
-
-    def enable_transform_layers(self) -> None:
-        """Enable group containing Transform layers."""
-        if self.dfc_group and isinstance((parent := self.dfc_group.parent), LayerSet):
-            parent.visible = True
-        super().enable_transform_layers()
-
-    """
-    * Transform Text Layer Methods
-    """
 
     def text_layers_transform_back(self) -> None:
         """Adds and modifies text layers for back face transform cards."""
@@ -246,4 +263,3 @@ class TransformTemplate(TransformMod, NormalTemplate):
 
 class IxalanTemplate(IxalanMod, NormalTemplate):
     """Template for the back face lands for transforming cards from Ixalan block."""
-

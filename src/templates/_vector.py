@@ -130,7 +130,7 @@ class VectorTemplate(NormalTemplate):
     @cached_property
     def indicator_color_map(
         self,
-    ) -> dict[str, tuple[float, float, float] | tuple[float, float, float, float]]:
+    ) -> dict[str, ColorObject]:
         """Maps color values for the Color Indicator."""
         return {**indicator_color_map}
 
@@ -153,7 +153,7 @@ class VectorTemplate(NormalTemplate):
     @cached_property
     def indicator_colors(
         self,
-    ) -> list[tuple[float, float, float] | tuple[float, float, float, float]]:
+    ) -> list[ColorObject]:
         """Must be returned as list of RGB/CMYK color notations."""
         return (
             [
@@ -256,7 +256,11 @@ class VectorTemplate(NormalTemplate):
     @cached_property
     def twins_shape(self) -> ArtLayer | None:
         """Vector shape representing the card name and title boxes."""
-        name = LAYERS.TRANSFORM if self.is_transform or self.is_mdfc else LAYERS.NORMAL
+        name = (
+            LAYERS.TRANSFORM
+            if self.is_mdfc or self.has_transform_icon
+            else LAYERS.NORMAL
+        )
         return psd.getLayer(name, [self.twins_group, LAYERS.SHAPE])
 
     @cached_property

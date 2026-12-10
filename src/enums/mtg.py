@@ -353,6 +353,7 @@ class TransformIcons(StrEnum):
     SUNMOON = "sunmoondfc"
     FAN = "fandfc"
     MELD = "meld"
+    LESSON = "lesson"
 
 
 """

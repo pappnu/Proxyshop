@@ -1484,7 +1484,7 @@ class BorderlessVectorTemplate(
         if self.is_transform and self.is_front:
             # Size TF Front
             return f"{self.size} {LAYERS.TRANSFORM_FRONT}"
-        if self.is_transform or self.is_mdfc:
+        if self.has_transform_icon or self.is_mdfc:
             # Size TF Back
             return f"{self.size} {LAYERS.TRANSFORM_BACK}"
         return self.size
@@ -1805,7 +1805,7 @@ class BorderlessVectorTemplate(
 
     @cached_property
     def textbox_group(self) -> LayerSet | None:
-        """Optional[LayerSet]: Textbox group if not a 'Textless' render."""
+        """Textbox group if not a 'Textless' render."""
         if self.is_textless:
             return
         return super().textbox_group
@@ -1876,15 +1876,15 @@ class BorderlessVectorTemplate(
         # Return None if textless
         if self.is_textless:
             return None
-        _shape_group = psd.getLayerSet(LAYERS.SHAPE, self.textbox_group)
-        return psd.getLayer(self.size, _shape_group)
+        return psd.getLayer(self.size, (self.textbox_group, LAYERS.SHAPE))
 
     @cached_property
     def textbox_transform_front_addition_shape(self) -> ArtLayer | None:
         # Enable Transform Front addition if required
         if not self.is_textless and self.is_transform and self.is_front:
-            _shape_group = psd.getLayerSet(LAYERS.SHAPE, self.textbox_group)
-            return psd.getLayer(LAYERS.TRANSFORM_FRONT, _shape_group)
+            return psd.getLayer(
+                LAYERS.TRANSFORM_FRONT, (self.textbox_group, LAYERS.SHAPE)
+            )
 
     @cached_property
     def pinlines_shape(self) -> ArtLayer | None:
@@ -1900,7 +1900,7 @@ class BorderlessVectorTemplate(
         layers: list[ArtLayer | LayerSet | None] = [
             psd.getLayerSet(
                 LAYERS.TRANSFORM
-                if self.is_transform
+                if self.has_transform_icon
                 else (LAYERS.MDFC if self.is_mdfc else LAYERS.NORMAL),
                 (self.pinlines_shape_group, LAYERS.NAME),
             ),
@@ -1941,7 +1941,7 @@ class BorderlessVectorTemplate(
         return [
             psd.getLayer(
                 LAYERS.TRANSFORM
-                if self.is_transform or self.is_mdfc
+                if self.is_mdfc or self.has_transform_icon
                 else LAYERS.NORMAL,
                 [_shape_group, LAYERS.NAME],
             ),
@@ -2523,7 +2523,7 @@ class ClassicModernTemplate(VectorTransformMod, VectorMDFCMod, VectorTemplate):
             *masks,
             psd.getLayerSet(
                 LAYERS.TRANSFORM
-                if self.is_transform
+                if self.has_transform_icon
                 else (LAYERS.MDFC if self.is_mdfc else LAYERS.NORMAL),
                 [self.pinlines_group, LAYERS.SHAPE, LAYERS.NAME],
             ),
