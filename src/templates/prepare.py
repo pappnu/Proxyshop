@@ -101,9 +101,10 @@ class PrepareMod(NormalTemplate):
                     text_classes.FormattedTextArea(
                         layer=self.text_layer_rules_prepare,
                         contents=self.layout.oracle_text_prepare,
-                        reference=self.textbox_reference_prepare,
                         flavor=self.layout.flavor_text_prepare,
                         centered=False,
+                        reference=self.textbox_reference_prepare,
+                        pt_reference=self.pt_reference if self.is_creature else None,
                     )
                 )
             if self.text_layer_type_prepare:

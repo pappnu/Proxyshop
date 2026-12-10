@@ -13,6 +13,7 @@ from photoshop.api.enumerations import DialogModes
 from src import APP
 from src.enums.adobe import Stroke
 from src.helpers.colors import add_color_to_gradient, apply_color, get_color
+from src.helpers.descriptors import get_layer_action_descriptor
 from src.schema.adobe import (
     EffectBevel,
     EffectColorOverlay,
@@ -55,6 +56,12 @@ def set_fill_opacity(opacity: float, layer: ArtLayer | LayerSet | None) -> None:
     )
     d.putObject(APP.instance.sID("to"), APP.instance.sID("layer"), d1)
     APP.instance.executeAction(APP.instance.sID("set"), d, DialogModes.DisplayNoDialogs)
+
+
+def get_fill_opacity(layer: ArtLayer | LayerSet) -> float:
+    """Return the fill opacity percentage of a layer."""
+    desc = get_layer_action_descriptor(layer)
+    return desc.getUnitDoubleValue(APP.instance.sID("fillOpacity"))
 
 
 """

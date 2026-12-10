@@ -1060,6 +1060,7 @@ def scale_text_layers_to_height(
     ref_height: float,
     font_size: float | None = None,
     step_sizes: Sequence[float] | None = None,
+    min_height: float | None = None,
 ) -> float | None:
     """Scale multiple text layers until they all can fit within the same given height dimension.
 
@@ -1068,11 +1069,26 @@ def scale_text_layers_to_height(
         ref_height: Height to fit inside.
         font_size: Starting font size of the text layers, calculated if not provided.
         step_sizes: Descending sequence, which determines the increments used for text scaling.
+        min_height: Minimum height reserved for each text layer.
+
+    Raises:
+        ValueError: If the minimum reserved heights exceed the reference height.
     """
     step_sizes = step_sizes or (0.4, 0.2)
 
+    if min_height is not None and min_height * len(text_layers) > ref_height:
+        raise ValueError("Minimum layer heights exceed the reference height.")
+
+    def get_total_layer_height() -> float:
+        return sum(
+            max(get_layer_height(layer), min_height)
+            if min_height is not None
+            else get_layer_height(layer)
+            for layer in text_layers
+        )
+
     # Check initial fit
-    total_layer_height = sum([get_layer_height(layer) for layer in text_layers])
+    total_layer_height = get_total_layer_height()
     if total_layer_height <= ref_height:
         return
 
@@ -1100,7 +1116,7 @@ def scale_text_layers_to_height(
 
             for layer in text_layers:
                 set_text_size_and_leading(layer, font_size, font_size)
-                total_layer_height += get_layer_height(layer)
+            total_layer_height = get_total_layer_height()
 
     # If the last round was uneven we have to go one step down,
     # because we are over the reference height

@@ -15,6 +15,7 @@ Terminus = "Miracle"
 "Tuktuk the Returned [TCM2] {15}" = "Legendary Token"
 "Treasure [TSNC]" = "One Line Token"
 "Rock [TCMR]" = "Multiline Token"
+"Abandon Attachments [TLA] {205}" = "Hybrid Lesson"
 
 [transform_front]
 "Docent of Perfection [EMN]" = "Moon Eldrazi DFC"

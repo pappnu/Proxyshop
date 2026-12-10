@@ -544,11 +544,6 @@ class BaseTemplate(CoreTemplate):
         """bool: Enables emblem cosmetic elements."""
         return self.layout.is_emblem
 
-    """
-    * Cached Properties
-    * Calculated in BaseTemplate class
-    """
-
     @cached_property
     def is_basic_land(self) -> bool:
         """bool: Governs Basic Land watermark and other Basic Land behavior."""
@@ -605,6 +600,11 @@ class BaseTemplate(CoreTemplate):
             self.layout.is_promo
             and self.config.collector_promo == CollectorPromo.Automatic
         )
+
+    @cached_property
+    def has_transform_icon(self) -> bool:
+        """Whether the layout provides a transform icon frame effect."""
+        return bool(self.layout.transform_icon)
 
     """
     * Frame Details
@@ -832,11 +832,6 @@ class BaseTemplate(CoreTemplate):
         if self.layout.color_indicator:
             return psd.getLayer(self.layout.color_indicator, LAYERS.COLOR_INDICATOR)
         return
-
-    @cached_property
-    def transform_icon_layer(self) -> ArtLayer | None:
-        """Optional[ArtLayer]: Transform icon layer."""
-        return psd.getLayer(self.layout.transform_icon, self.dfc_group)
 
     """
     * Reference Layers
