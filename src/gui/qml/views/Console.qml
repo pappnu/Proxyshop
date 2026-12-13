@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtCore
+import QtQml.Models
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -15,6 +16,56 @@ ColumnLayout {
     required property string emojiFontFamily
     required property string monospaceFontFamily
 
+    property bool showInfoMessages: true
+    property bool showWarningMessages: true
+    property bool showErrorMessages: true
+    property int infoMessageCount: 0
+    property int warningMessageCount: 0
+    property int errorMessageCount: 0
+
+    onShowInfoMessagesChanged: logFilter.invalidate()
+    onShowWarningMessagesChanged: logFilter.invalidate()
+    onShowErrorMessagesChanged: logFilter.invalidate()
+
+    function updateMessageCounts() {
+        let infoCount = 0;
+        let warningCount = 0;
+        let errorCount = 0;
+
+        for (let index = 0; index < root.logModel.rowCount(); index++) {
+            const severity = root.logModel.get_data(index, "severity");
+            if (severity === 20)
+                infoCount++;
+            else if (severity === 30)
+                warningCount++;
+            else if (severity >= 40)
+                errorCount++;
+        }
+
+        root.infoMessageCount = infoCount;
+        root.warningMessageCount = warningCount;
+        root.errorMessageCount = errorCount;
+    }
+
+    Component.onCompleted: root.updateMessageCounts()
+
+    Connections {
+        target: root.logModel
+
+        function onRowsInserted() {
+            root.updateMessageCounts();
+        }
+        function onRowsRemoved() {
+            root.updateMessageCounts();
+        }
+        function onModelReset() {
+            root.updateMessageCounts();
+        }
+        function onDataChanged() {
+            root.updateMessageCounts();
+        }
+    }
+
     Settings {
         id: settings
 
@@ -24,17 +75,53 @@ ColumnLayout {
         property bool autoScroll: true
     }
 
+    SortFilterProxyModel {
+        id: filteredLogModel
+
+        model: root.logModel
+        filters: [
+            FunctionFilter {
+                id: logFilter
+
+                function filter(severity: int): bool {
+                    return severity < 20 || (severity === 20 && root.showInfoMessages) || (severity === 30 && root.showWarningMessages) || (severity >= 40 && root.showErrorMessages);
+                }
+            }
+        ]
+    }
+
     RowLayout {
         Layout.fillWidth: true
 
         Text {
-            Layout.fillWidth: true
             Layout.leftMargin: 10
+            Layout.rightMargin: 10
             Layout.topMargin: 5
             Layout.bottomMargin: 5
 
             text: "Log"
             color: root.systemPalette.text
+        }
+        CustomButton {
+            systemPalette: root.systemPalette
+            palette.buttonText: root.showInfoMessages ? root.systemPalette.buttonText : root.systemPalette.placeholderText
+            text: `<font color="${root.showInfoMessages ? root.logModel.get_severity_color(20) : root.systemPalette.placeholderText}">INFO</font> (${root.infoMessageCount})`
+            onClicked: root.showInfoMessages = !root.showInfoMessages
+        }
+        CustomButton {
+            systemPalette: root.systemPalette
+            palette.buttonText: root.showWarningMessages ? root.systemPalette.buttonText : root.systemPalette.placeholderText
+            text: `<font color="${root.showWarningMessages ? root.logModel.get_severity_color(30) : root.systemPalette.placeholderText}">WARNING</font> (${root.warningMessageCount})`
+            onClicked: root.showWarningMessages = !root.showWarningMessages
+        }
+        CustomButton {
+            systemPalette: root.systemPalette
+            palette.buttonText: root.showErrorMessages ? root.systemPalette.buttonText : root.systemPalette.placeholderText
+            text: `<font color="${root.showErrorMessages ? root.logModel.get_severity_color(40) : root.systemPalette.placeholderText}">ERROR</font> (${root.errorMessageCount})`
+            onClicked: root.showErrorMessages = !root.showErrorMessages
+        }
+        Item {
+            Layout.fillWidth: true
         }
         CustomButton {
             Layout.alignment: Qt.AlignRight
@@ -71,7 +158,7 @@ ColumnLayout {
         boundsMovement: Flickable.StopAtBounds
         clip: true
         highlightFollowsCurrentItem: false
-        model: root.logModel
+        model: filteredLogModel
         delegate: RowLayout {
             id: logDelegate
 

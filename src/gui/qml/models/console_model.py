@@ -60,6 +60,10 @@ class ConsoleModel(PydanticQListModel[LogEntry]):
         _logger.addHandler(log_handler)
         super().__init__(parent, items, selected_index)
 
+    @Slot(int, result=str)
+    def get_severity_color(self, severity: int) -> str:
+        return LOG_MESSAGE_COLORS_MAP[severity].value
+
     def _add_to_log(self, message: str, severity: MessageSeverity) -> None:
         row_count = self.rowCount()
         self.beginInsertRows(QModelIndex(), row_count, row_count)
