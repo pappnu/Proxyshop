@@ -854,9 +854,13 @@ def scale_text_right_overlap(
         uneven_round = bool(idx % 2)
 
         # Check overlap
-        while check_bounds_overlap(layer_bounds, ref_bounds, reference_side):
+        while True:
+            overlaps = check_bounds_overlap(layer_bounds, ref_bounds, reference_side)
+            if overlaps or font_size >= old_size if uneven_round else not overlaps:
+                break
+
             if uneven_round:
-                font_size += step_size
+                font_size = min(old_size, font_size + step_size)
             else:
                 font_size -= step_size
 
@@ -865,7 +869,7 @@ def scale_text_right_overlap(
             layer_bounds = layer.bounds
 
     # If the last round was uneven we have to go one step down
-    if uneven_round:
+    if uneven_round and check_bounds_overlap(layer_bounds, ref_bounds, reference_side):
         font_size -= step_sizes[-1]
         set_text_size(layer, font_size)
 
