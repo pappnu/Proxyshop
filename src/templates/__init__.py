@@ -9,6 +9,7 @@ from src.templates.adventure import *
 from src.templates.battle import *
 from src.templates.case import *
 from src.templates.classes import *
+from src.templates.dual_text_box import *
 from src.templates.leveler import *
 from src.templates.mdfc import *
 from src.templates.mutate import *
