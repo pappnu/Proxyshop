@@ -1,14 +1,14 @@
 {
   "type": "module",
   "scripts": {
-    "build": "tsc && node --experimental-transform-types scripts_js/build.ts",
+    "build": "tsc && node scripts_js/build.ts",
     "type-check": "pyright ./plugins/** ./src/** ./tests/** ./scripts/** && tsc --noEmit && npx tsc --project tsconfig.scripts.json --noEmit"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "@types/photoshop": "^27.11.0",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.3",
     "pyright": "^1.1.414",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
