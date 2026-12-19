@@ -312,12 +312,6 @@ class NicknameMod(BaseTemplate):
         """Shape layer behind the original card name on the nickname frame element. Also used
         to position the original card name as a reference."""
         _shape_group = psd.getLayerSet(LAYERS.SHAPE, self.nickname_group)
-
-        # Check for a legendary-specific nickname shape
-        if self.is_legendary and (
-            _layer := psd.get_reference_layer(LAYERS.LEGENDARY, _shape_group)
-        ):
-            return _layer
         return psd.get_reference_layer(LAYERS.NORMAL, _shape_group)
 
     """
