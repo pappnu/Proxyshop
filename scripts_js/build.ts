@@ -2,7 +2,7 @@ import { readdir, readFile, rename, rm, writeFile } from "fs/promises";
 // import { format, parse } from "path";
 
 const distPath = "dist_js/";
-const awaitInjectionLocator = /\sphotoshop_[0-9]+.core.executeAsModal\(/g;
+const awaitInjectionLocator = /photoshop_[0-9]+.core.executeAsModal\(/g;
 
 // TypeScript doesn't allow top level await when transpiling to CommonJS,
 // but that is the combination we need with UXP scripts, so we have to
@@ -14,7 +14,7 @@ async function fixUXPScript(path: string) {
     const lastIndex = content.lastIndexOf(matches[matches.length - 1]);
     await writeFile(
       path,
-      content.slice(0, lastIndex) + " await" + content.slice(lastIndex),
+      content.slice(0, lastIndex) + "await " + content.slice(lastIndex),
     );
   }
   // await rename(path, format({ ...parse(path), base: "", ext: ".psjs" }));
