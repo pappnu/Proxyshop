@@ -8,7 +8,7 @@ from functools import cached_property
 from photoshop.api import SolidColor
 from photoshop.api._artlayer import ArtLayer
 from photoshop.api._layerSet import LayerSet
-from photoshop.api.enumerations import AnchorPosition
+from photoshop.api.enumerations import AnchorPosition, ElementPlacement
 
 import src.helpers as psd
 from src import CON
@@ -21,6 +21,7 @@ from src.enums.settings import (
 )
 from src.frame_logic import is_multicolor_string
 from src.helpers import LayerEffects, get_line_count
+from src.helpers.effects import clear_layer_fx
 from src.helpers.layers import get_reference_layer
 from src.schema.adobe import EffectBevel, EffectColorOverlay
 from src.schema.colors import ColorObject, GradientConfig, pinlines_color_map
@@ -44,6 +45,7 @@ from src.text_layers import (
     TextField,
 )
 from src.utils.adobe import ReferenceLayer
+from src.utils.uxp.shape import ShapeOperation, merge_shapes
 
 """
 * Extendable Templates
@@ -1814,6 +1816,12 @@ class BorderlessVectorTemplate(
     def pinlines_shape_group(self) -> LayerSet | None:
         return psd.getLayerSet(LAYERS.SHAPE, self.pinlines_group)
 
+    @cached_property
+    def nickname_pinlines_group(self) -> LayerSet | None:
+        if self.is_legendary:
+            return psd.getLayerSet(LAYERS.NICKNAME, (self.crown_group, LAYERS.SHAPE))
+        return psd.getLayerSet(LAYERS.NICKNAME, (self.pinlines_group, LAYERS.SHAPE))
+
     """
     * Text Layers
     """
@@ -1891,6 +1899,10 @@ class BorderlessVectorTemplate(
         return None
 
     @cached_property
+    def nickname_pinlines_shape(self) -> ArtLayer | None:
+        return psd.getLayer(LAYERS.NICKNAME, self.nickname_pinlines_group)
+
+    @cached_property
     def pinlines_textbox_shape(self) -> ArtLayer | None:
         return psd.getLayer(self.size, (self.pinlines_shape_group, LAYERS.TEXTBOX))
 
@@ -1909,10 +1921,6 @@ class BorderlessVectorTemplate(
                 (self.pinlines_shape_group, LAYERS.TYPE_LINE),
             ),
         ]
-
-        # Add nickname pinlines if required
-        if self.is_nickname and not self.is_legendary:
-            layers.append(psd.getLayerSet(LAYERS.NICKNAME, self.pinlines_shape_group))
 
         # Skip others for textless
         if self.is_textless:
@@ -1952,19 +1960,38 @@ class BorderlessVectorTemplate(
         ]
 
     @cached_property
+    def crown_base_shape(self) -> ArtLayer | None:
+        return psd.getLayer(LAYERS.LEGENDARY, [self.crown_group, LAYERS.SHAPE])
+
+    @cached_property
     def crown_shape(self) -> ArtLayer | None:
         """Vector shape for Legendary Crown."""
         if not self.is_legendary:
             return None
-        return psd.getLayer(
-            LAYERS.NICKNAME if self.is_nickname else LAYERS.NORMAL,
-            [self.crown_group, LAYERS.SHAPE],
-        )
+        if (
+            (layer := self.crown_base_shape)
+            and self.is_nickname
+            and (self.nickname_pinlines_shape)
+        ):
+            cutout = self.nickname_pinlines_shape.duplicate(
+                layer, ElementPlacement.PlaceBefore
+            )
+            cutout.fillOpacity = 100
+            clear_layer_fx(cutout)
+            cutout.resize(99, 99, AnchorPosition.TopCenter)
+            name = layer.name
+            layer = merge_shapes(cutout, layer, operation=ShapeOperation.SubtractFront)
+            layer.name = name
+        return layer
 
     @cached_property
     def enabled_shapes(self) -> list[ArtLayer | LayerSet | None]:
+        shapes = super().enabled_shapes
+        if self.is_nickname:
+            shapes.extend((self.nickname_pinlines_group, self.nickname_pinlines_shape))
+
         return [
-            *super().enabled_shapes,
+            *shapes,
             *self.pinlines_shapes,
             *self.twins_shapes,
             self.textbox_transform_front_addition_shape,

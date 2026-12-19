@@ -16,6 +16,8 @@ Terminus = "Miracle"
 "Treasure [TSNC]" = "One Line Token"
 "Rock [TCMR]" = "Multiline Token"
 "Abandon Attachments [TLA] {205}" = "Hybrid Lesson"
+"Sakashima of a Thousand Faces [CMR] [nick=Sakashima's Nickname] {89}" = "Legendary Nickname"
+"Reliquary Tower [SLD] {926}" = "Land Nickname"
 
 [transform_front]
 "Docent of Perfection [EMN]" = "Moon Eldrazi DFC"
