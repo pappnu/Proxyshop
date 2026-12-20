@@ -1731,20 +1731,6 @@ class BaseTemplate(CoreTemplate):
         ):
             return False
 
-        # Load in artwork and frame it
-        if not self.run_tasks(
-            funcs=[self.load_artwork], message="Unable to load artwork!"
-        ):
-            return False
-
-        # Load in Scryfall scan and frame it
-        if self.config.import_scryfall_scan:
-            self.run_tasks(
-                funcs=[self.paste_scryfall_scan],
-                message="Couldn't import Scryfall scan, continuing without it!",
-                ignore_exception=True,
-            )
-
         # Add expansion symbol
         self.run_tasks(
             funcs=[self.load_expansion_symbol],
@@ -1785,6 +1771,20 @@ class BaseTemplate(CoreTemplate):
             message="Formatting text layers failed!",
         ):
             return False
+
+        # Load in artwork and frame it
+        if not self.run_tasks(
+            funcs=[self.load_artwork], message="Unable to load artwork!"
+        ):
+            return False
+
+        # Load in Scryfall scan and frame it
+        if self.config.import_scryfall_scan:
+            self.run_tasks(
+                funcs=[self.paste_scryfall_scan],
+                message="Couldn't import Scryfall scan, continuing without it!",
+                ignore_exception=True,
+            )
 
         # Specific hooks
         if not self.run_tasks(
