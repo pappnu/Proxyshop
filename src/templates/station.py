@@ -282,7 +282,11 @@ class StationVectorMod(VectorTemplate, StationMod):
 
     @cached_property
     def station_textbox_color_map(self) -> dict[str, ColorObject]:
-        return {**borderless_name_box_color_map, "Gold": "#856c0b"}
+        return {
+            **borderless_name_box_color_map,
+            "Gold": "#856c0b",
+            "Artifact": "#475253",
+        }
 
     @cached_property
     def station_textbox_colors(
