@@ -6,6 +6,7 @@ from src.templates._core import *
 from src.templates._cosmetic import *
 from src.templates._vector import *
 from src.templates.adventure import *
+from src.templates.art_fill import *
 from src.templates.battle import *
 from src.templates.case import *
 from src.templates.classes import *
