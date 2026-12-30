@@ -6,7 +6,7 @@ title = "Max Frame Colors"
 desc = """How many colors can the frame split by before the card just becomes Gold?"""
 type = "options"
 default = "3"
-options = ["2", "3"]
+options = ["1", "2", "3", "4", "5"]
 
 [FRAME."Gold.PT"]
 title = "Use Gold PT for Multicolor Cards"
